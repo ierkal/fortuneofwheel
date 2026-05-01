@@ -9,6 +9,7 @@ using Game.Domain.Events;
 using Game.Domain.Rewards;
 using Game.Domain.Wheels;
 using Game.Domain.Zones;
+using Game.Presentation;
 
 namespace Game.Core.Boot
 {
@@ -19,7 +20,8 @@ namespace Game.Core.Boot
         [Header("Configuration")]
         [SerializeField] private GameConfigSO _config;
         [SerializeField] private ZoneProgressionSO _zoneProgression;
-
+        [SerializeField] private EventBusProvider _busProvider;
+        
         [Header("UI Buttons")]
         [SerializeField] private Button[] _spinButtons;    
         [SerializeField] private Button _leaveButton;
@@ -47,6 +49,7 @@ namespace Game.Core.Boot
         {
             ApplyBootConfig();
             BuildDomain();
+            _busProvider.Initialize(_bus);
             BuildStateMachine();
             ForwardSessionEventsToBus();
             WireButtons();
@@ -110,7 +113,12 @@ namespace Game.Core.Boot
         private void ForwardSessionEventsToBus()
         {
             _session.SpinStarted      += e => _bus.Publish(e);
-            _session.SpinResolved     += e => _bus.Publish(e);
+            //_session.SpinResolved     += e => _bus.Publish(e);
+            _session.SpinResolved += e =>
+            {
+                Debug.Log($"[GameInstaller] Forwarding SpinResolvedEvent sliceIndex={e.SliceIndex} on bus {_bus.GetHashCode()}");
+                _bus.Publish(e);
+            };
             _session.Revealed         += e => _bus.Publish(e);
             _session.BombHit          += e => _bus.Publish(e);
             _session.InventoryChanged += e => _bus.Publish(e);
@@ -126,16 +134,6 @@ namespace Game.Core.Boot
 
         private void WireButtons()
         {
-            Debug.Log($"[Installer] WireButtons called. Spin button count: {_spinButtons?.Length ?? 0}");
-    
-            if (_spinButtons != null)
-            {
-                foreach (Button btn in _spinButtons)
-                {
-                    Debug.Log($"[Installer] Wiring spin button: {(btn != null ? btn.name : "<null>")}");
-                    if (btn != null) btn.onClick.AddListener(_machine.RequestSpin);
-                }
-            }
             if (_spinButtons != null)
             {
                 foreach (Button btn in _spinButtons)
@@ -143,7 +141,6 @@ namespace Game.Core.Boot
                     if (btn != null) btn.onClick.AddListener(_machine.RequestSpin);
                 }
             }
-            
             if (_leaveButton   != null) _leaveButton.onClick.AddListener(_machine.RequestLeave);
             if (_reviveButton  != null) _reviveButton.onClick.AddListener(_machine.RequestRevive);
             if (_giveUpButton  != null) _giveUpButton.onClick.AddListener(_machine.RequestGiveUp);
