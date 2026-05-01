@@ -2,10 +2,11 @@
 	"name": "Game.Tests.EditMode",
 	"rootNamespace": "Game.Tests.EditMode",
 	"references": [
-		"UnityEngine.TestRunner",
-		"UnityEditor.TestRunner",
 		"Game.Domain",
-		"Game.Data"
+		"Game.Data",
+		"Game.Core",
+		"UnityEngine.TestRunner",
+		"UnityEditor.TestRunner"
 	],
 	"includePlatforms": ["Editor"],
 	"excludePlatforms": [],
