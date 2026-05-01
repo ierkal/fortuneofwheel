@@ -1,6 +1,6 @@
 {
-	"name": "Game.Application",
-	"rootNamespace": "Game.Application",
+	"name": "Game.Core",
+	"rootNamespace": "Game.Core",
 	"references": ["Game.Domain", "Game.Data", "Game.Presentation", "Unity.TextMeshPro"],
 	"includePlatforms": [],
 	"excludePlatforms": [],
