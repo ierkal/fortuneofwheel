@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _safeInterval: 5
   _superInterval: 30
-  _bronzeWheel: {fileID: 0}
-  _silverWheel: {fileID: 0}
-  _goldWheel: {fileID: 0}
+  _bronzeWheel: {fileID: 11400000, guid: cc38bfff148b5a047aabf0e9966378eb, type: 2}
+  _silverWheel: {fileID: 11400000, guid: 870e40c291c13ec40907eb097385ba69, type: 2}
+  _goldWheel: {fileID: 11400000, guid: e22c62db52e3e89418827c347cd95b8a, type: 2}

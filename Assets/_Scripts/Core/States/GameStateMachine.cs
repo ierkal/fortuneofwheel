@@ -18,8 +18,6 @@ namespace Game.Core.States
             Context = context ?? throw new ArgumentNullException(nameof(context));
         }
 
-        #region Registration & transitions
-
         public void Register<T>(T state) where T : class, IGameState
         {
             if (state == null)
@@ -46,18 +44,14 @@ namespace Game.Core.States
             }
             Current?.Exit();
             Current = next;
+            StateChanged?.Invoke(next); 
             Current.Enter();
-            StateChanged?.Invoke(Current);
         }
 
         public void Tick(float deltaTime)
         {
             Current?.Tick(deltaTime);
         }
-
-        #endregion
-
-        #region External input
 
         public void RequestSpin()
         {
@@ -89,7 +83,7 @@ namespace Game.Core.States
             if (Current is BombHitState)
             {
                 Context.Session.GiveUp();
-                ChangeState<GameOverState>();
+                ChangeState<IdleState>();
             }
         }
 
@@ -101,17 +95,10 @@ namespace Game.Core.States
             }
         }
 
-        #endregion
-
-        #region Private helpers
-
         private bool IsLeaveAvailable()
         {
-            // Leave is only available on safe (Silver) and super (Gold) zones.
             WheelTier tier = Context.Session.CurrentTier;
             return tier == WheelTier.Silver || tier == WheelTier.Gold;
         }
-
-        #endregion
     }
 }

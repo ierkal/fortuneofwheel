@@ -1,0 +1,199 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using Game.Core.Services;
+using Game.Core.States;
+using Game.Data.Configs;
+using Game.Domain;
+using Game.Domain.Events;
+using Game.Domain.Rewards;
+using Game.Domain.Wheels;
+using Game.Domain.Zones;
+
+namespace Game.Core.Boot
+{
+    public sealed class GameInstaller : MonoBehaviour
+    {
+        #region Serialized fields
+
+        [Header("Configuration")]
+        [SerializeField] private GameConfigSO _config;
+        [SerializeField] private ZoneProgressionSO _zoneProgression;
+
+        [Header("UI Buttons")]
+        [SerializeField] private Button[] _spinButtons;    
+        [SerializeField] private Button _leaveButton;
+        [SerializeField] private Button _reviveButton;
+        [SerializeField] private Button _giveUpButton;
+        [SerializeField] private Button _restartButton;
+
+        [Header("UI Panels (toggled by state)")]
+        [SerializeField] private GameObject _deathScreenPanel;
+        [SerializeField] private GameObject _gameOverPanel;
+
+        #endregion
+
+        #region Private state
+
+        private IEventBus _bus;
+        private GameSession _session;
+        private GameStateMachine _machine;
+
+        #endregion
+
+        #region Unity lifecycle
+
+        private void Awake()
+        {
+            ApplyBootConfig();
+            BuildDomain();
+            BuildStateMachine();
+            ForwardSessionEventsToBus();
+            WireButtons();
+            HookStateChanges();
+
+            _machine.ChangeState<IdleState>();
+        }
+
+        private void Update()
+        {
+            _machine.Tick(Time.deltaTime);
+        }
+
+        private void OnDestroy()
+        {
+            UnwireButtons();
+        }
+
+        #endregion
+
+        #region Build
+
+        private void ApplyBootConfig()
+        {
+            Application.targetFrameRate = _config.TargetFrameRate;
+            QualitySettings.vSyncCount = _config.VSyncCount;
+        }
+
+        private void BuildDomain()
+        {
+            _bus = new EventBus();
+
+            IReadOnlyDictionary<WheelTier, Wheel> wheels = _zoneProgression.BuildWheelsByTier();
+
+            _session = new GameSession(
+                spinResolver: new SpinResolver(),
+                rewardScaler: new RewardScaler(),
+                zoneTierResolver: new ZoneTierResolver(
+                    _zoneProgression.SafeInterval,
+                    _zoneProgression.SuperInterval),
+                random: new SystemRandomProvider(),
+                wheelsByTier: wheels,
+                goldRewardId: _config.GoldRewardId,
+                cashRewardId: _config.CashRewardId,
+                reviveCostGold: _config.ReviveCostGold);
+        }
+
+        private void BuildStateMachine()
+        {
+            StateContext context = new StateContext(_session, _bus);
+            _machine = new GameStateMachine(context);
+
+            _machine.Register(new IdleState());
+            _machine.Register(new SpinningState(_machine));
+            _machine.Register(new RevealingState(_machine));
+            _machine.Register(new ZoneTransitionState(_machine));
+            _machine.Register(new BombHitState(_machine));
+            _machine.Register(new GameOverState());
+        }
+
+        private void ForwardSessionEventsToBus()
+        {
+            _session.SpinStarted      += e => _bus.Publish(e);
+            _session.SpinResolved     += e => _bus.Publish(e);
+            _session.Revealed         += e => _bus.Publish(e);
+            _session.BombHit          += e => _bus.Publish(e);
+            _session.InventoryChanged += e => _bus.Publish(e);
+            _session.ZoneChanged      += e => _bus.Publish(e);
+            _session.Revived          += e => _bus.Publish(e);
+            _session.Left             += e => _bus.Publish(e);
+            _session.GameOver         += e => _bus.Publish(e);
+        }
+
+        #endregion
+
+        #region Buttons
+
+        private void WireButtons()
+        {
+            Debug.Log($"[Installer] WireButtons called. Spin button count: {_spinButtons?.Length ?? 0}");
+    
+            if (_spinButtons != null)
+            {
+                foreach (Button btn in _spinButtons)
+                {
+                    Debug.Log($"[Installer] Wiring spin button: {(btn != null ? btn.name : "<null>")}");
+                    if (btn != null) btn.onClick.AddListener(_machine.RequestSpin);
+                }
+            }
+            if (_spinButtons != null)
+            {
+                foreach (Button btn in _spinButtons)
+                {
+                    if (btn != null) btn.onClick.AddListener(_machine.RequestSpin);
+                }
+            }
+            
+            if (_leaveButton   != null) _leaveButton.onClick.AddListener(_machine.RequestLeave);
+            if (_reviveButton  != null) _reviveButton.onClick.AddListener(_machine.RequestRevive);
+            if (_giveUpButton  != null) _giveUpButton.onClick.AddListener(_machine.RequestGiveUp);
+            if (_restartButton != null) _restartButton.onClick.AddListener(_machine.RequestRestart);
+        }
+
+        private void UnwireButtons()
+        {
+            if (_spinButtons != null)
+            {
+                foreach (Button btn in _spinButtons)
+                {
+                    if (btn != null) btn.onClick.RemoveListener(_machine.RequestSpin);
+                }
+            }
+            if (_leaveButton   != null) _leaveButton.onClick.RemoveListener(_machine.RequestLeave);
+            if (_reviveButton  != null) _reviveButton.onClick.RemoveListener(_machine.RequestRevive);
+            if (_giveUpButton  != null) _giveUpButton.onClick.RemoveListener(_machine.RequestGiveUp);
+            if (_restartButton != null) _restartButton.onClick.RemoveListener(_machine.RequestRestart);
+        }
+
+        #endregion
+
+        #region State change handling
+
+        private void HookStateChanges()
+        {
+            _machine.StateChanged += OnStateChanged;
+        }
+
+        private void OnStateChanged(IGameState state)
+        {
+            
+            // temp code
+            Debug.Log(
+                $"[State] {state.GetType().Name} | " +
+                $"Zone {_session.CurrentZone} ({_session.CurrentTier}) | " +
+                $"Gold {_session.Gold} | Cash {_session.Cash} | " +
+                $"Inventory items: {_session.Inventory.Entries.Count}");
+
+            if (_deathScreenPanel != null)
+            {
+                _deathScreenPanel.SetActive(state is BombHitState);
+            }
+            if (_gameOverPanel != null)
+            {
+                _gameOverPanel.SetActive(state is GameOverState);
+            }
+        }
+
+        #endregion
+    }
+}

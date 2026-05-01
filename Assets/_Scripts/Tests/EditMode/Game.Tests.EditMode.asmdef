@@ -1,5 +1,6 @@
 {
 	"name": "Game.Tests.EditMode",
+	"rootNamespace": "Game.Tests.EditMode",
 	"references": [
 		"Game.Domain",
 		"Game.Data",
@@ -8,7 +9,12 @@
 		"UnityEditor.TestRunner"
 	],
 	"includePlatforms": ["Editor"],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
 	"overrideReferences": true,
 	"precompiledReferences": ["nunit.framework.dll"],
-	"defineConstraints": ["UNITY_INCLUDE_TESTS"]
+	"autoReferenced": false,
+	"defineConstraints": ["UNITY_INCLUDE_TESTS"],
+	"versionDefines": [],
+	"noEngineReferences": false
 }

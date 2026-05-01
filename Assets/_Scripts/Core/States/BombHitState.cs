@@ -13,7 +13,6 @@
         {
             _machine.Context.Session.ApplyBomb();
             _machine.Context.PendingSpin = default;
-            // Wait for RequestRevive or RequestGiveUp from outside.
         }
 
         public void Exit() { }

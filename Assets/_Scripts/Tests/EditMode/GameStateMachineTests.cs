@@ -20,9 +20,9 @@ namespace Game.Tests.EditMode
         // ---------- registration ----------
 
         [Test]
-        public void ChangeState_ToUnregisteredState_ThrowsInvalidOperationException()
+        public void ChangeState_ToUnregisteredType_ThrowsInvalidOperationException()
         {
-            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            GameStateMachine machine = MakeMachineWithoutGameOverState(rewardOnSpin: true);
             Assert.Throws<InvalidOperationException>(() => machine.ChangeState<GameOverState>());
         }
 
@@ -60,7 +60,6 @@ namespace Game.Tests.EditMode
 
             machine.RequestSpin();
 
-            // Spinning → Revealing → ZoneTransition → Idle
             Assert.AreEqual(typeof(SpinningState),       visited[0]);
             Assert.AreEqual(typeof(RevealingState),      visited[1]);
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
@@ -86,7 +85,6 @@ namespace Game.Tests.EditMode
             machine.ChangeState<IdleState>();
             machine.RequestSpin(); // → BombHitState
 
-            // Now in BombHitState; spinning should be ignored.
             Assert.IsInstanceOf<BombHitState>(machine.Current);
             machine.RequestSpin();
             Assert.IsInstanceOf<BombHitState>(machine.Current);
@@ -98,7 +96,6 @@ namespace Game.Tests.EditMode
         public void RequestRevive_WithEnoughGold_TransitionsToIdleAndMarksZoneSafe()
         {
             GameStateMachine machine = MakeMachine(rewardOnSpin: false, reviveCost: 50);
-            // Give the session enough gold first
             machine.Context.Session.ApplyReward(new Reward(GoldId, 100));
             machine.ChangeState<IdleState>();
             machine.RequestSpin(); // → BombHitState
@@ -123,16 +120,16 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void RequestGiveUp_TransitionsToGameOverAndResetsSession()
+        public void RequestGiveUp_TransitionsToIdleAndResetsSession()
         {
             GameStateMachine machine = MakeMachine(rewardOnSpin: false);
             machine.Context.Session.ApplyReward(new Reward(Knife, 5));
             machine.ChangeState<IdleState>();
-            machine.RequestSpin();
+            machine.RequestSpin(); // → BombHitState
 
             machine.RequestGiveUp();
 
-            Assert.IsInstanceOf<GameOverState>(machine.Current);
+            Assert.IsInstanceOf<IdleState>(machine.Current);
             Assert.AreEqual(1, machine.Context.Session.CurrentZone);
             Assert.AreEqual(0, machine.Context.Session.Inventory.Entries.Count);
         }
@@ -144,7 +141,6 @@ namespace Game.Tests.EditMode
         {
             GameStateMachine machine = MakeMachine(rewardOnSpin: true);
             machine.ChangeState<IdleState>();
-            // Currently zone 1 = Bronze. Leave should be unavailable.
 
             machine.RequestLeave();
 
@@ -155,7 +151,6 @@ namespace Game.Tests.EditMode
         public void RequestLeave_OnSilverZone_TransitionsToGameOver()
         {
             GameStateMachine machine = MakeMachine(rewardOnSpin: true);
-            // Advance to zone 5 (Silver).
             for (int i = 0; i < 4; i++)
             {
                 machine.Context.Session.AdvanceZone();
@@ -175,7 +170,6 @@ namespace Game.Tests.EditMode
             {
                 machine.Context.Session.AdvanceZone();
             }
-            // Now at zone 30 = Gold.
             machine.ChangeState<IdleState>();
 
             machine.RequestLeave();
@@ -188,15 +182,18 @@ namespace Game.Tests.EditMode
         [Test]
         public void RequestRestart_FromGameOver_ReturnsToIdle()
         {
-            GameStateMachine machine = MakeMachine(rewardOnSpin: false);
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            for (int i = 0; i < 4; i++)
+            {
+                machine.Context.Session.AdvanceZone();
+            }
             machine.ChangeState<IdleState>();
-            machine.RequestSpin();
-            machine.RequestGiveUp();
-            // Now in GameOverState
+            machine.RequestLeave(); // → GameOverState
 
             machine.RequestRestart();
 
             Assert.IsInstanceOf<IdleState>(machine.Current);
+            Assert.AreEqual(1, machine.Context.Session.CurrentZone);
         }
 
         // ===========================================================
@@ -205,9 +202,30 @@ namespace Game.Tests.EditMode
 
         private static GameStateMachine MakeMachine(bool rewardOnSpin, int reviveCost = 50)
         {
-            // Build a deterministic wheel where slot 0 has all the weight.
-            // If rewardOnSpin == true, slot 0 is a knife reward.
-            // If false, slot 0 is the bomb.
+            GameStateMachine machine = MakeMachineCore(rewardOnSpin, reviveCost);
+            machine.Register(new IdleState());
+            machine.Register(new SpinningState(machine));
+            machine.Register(new RevealingState(machine));
+            machine.Register(new ZoneTransitionState(machine));
+            machine.Register(new BombHitState(machine));
+            machine.Register(new GameOverState());
+            return machine;
+        }
+
+        // Used by tests that want to verify behavior when GameOverState is missing.
+        private static GameStateMachine MakeMachineWithoutGameOverState(bool rewardOnSpin)
+        {
+            GameStateMachine machine = MakeMachineCore(rewardOnSpin, reviveCost: 50);
+            machine.Register(new IdleState());
+            machine.Register(new SpinningState(machine));
+            machine.Register(new RevealingState(machine));
+            machine.Register(new ZoneTransitionState(machine));
+            machine.Register(new BombHitState(machine));
+            return machine;
+        }
+
+        private static GameStateMachine MakeMachineCore(bool rewardOnSpin, int reviveCost)
+        {
             SliceData targetSlice = rewardOnSpin
                 ? new SliceData(Knife, 1, 0, 1, false)
                 : new SliceData(BombId, 0, 0, 1, true);
@@ -237,18 +255,25 @@ namespace Game.Tests.EditMode
 
             EventBus bus = new EventBus();
             StateContext context = new StateContext(session, bus);
-            GameStateMachine machine = new GameStateMachine(context);
-
-            machine.Register(new IdleState());
-            machine.Register(new SpinningState(machine));
-            machine.Register(new RevealingState(machine));
-            machine.Register(new ZoneTransitionState(machine));
-            machine.Register(new BombHitState(machine));
-            machine.Register(new GameOverState());
-
-            return machine;
+            return new GameStateMachine(context);
         }
+        [Test]
+        public void StateChanged_FiresOnceForEachIntermediateStateInChain()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
 
+            List<Type> visited = new List<Type>();
+            machine.StateChanged += s => visited.Add(s.GetType());
+
+            machine.RequestSpin();
+
+            Assert.AreEqual(4, visited.Count);
+            Assert.AreEqual(typeof(SpinningState),       visited[0]);
+            Assert.AreEqual(typeof(RevealingState),      visited[1]);
+            Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
+            Assert.AreEqual(typeof(IdleState),           visited[3]);
+        }
         private sealed class SeededRandomProvider : IRandomProvider
         {
             private readonly Random _random;
