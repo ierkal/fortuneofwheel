@@ -9,11 +9,9 @@ namespace Game.Data.Rewards
         [SerializeField] private string _id;
         [SerializeField] private string _displayName;
         [SerializeField] private Sprite _icon;
-        [SerializeField] private Sprite _cardImage;
 
         public RewardId Id => new RewardId(_id);
         public string DisplayName => _displayName;
         public Sprite Icon => _icon;
-        public Sprite CardImage => _cardImage;
     }
 }
