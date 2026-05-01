@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Game.Domain.Wheel
+namespace Game.Domain.Wheels
 {
 
     public static class WeightedRandomPicker

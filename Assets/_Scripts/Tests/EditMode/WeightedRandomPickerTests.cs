@@ -1,6 +1,6 @@
 using System;
 using NUnit.Framework;
-using Game.Domain.Wheel;
+using Game.Domain.Wheels;
 
 namespace Game.Tests.EditMode
 {

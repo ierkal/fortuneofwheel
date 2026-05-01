@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Game.Domain.Wheel
+namespace Game.Domain.Wheels
 {
     public sealed class SpinResolver : ISpinResolver
     {

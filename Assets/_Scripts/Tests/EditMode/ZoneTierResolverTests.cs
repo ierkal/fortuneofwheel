@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using NUnit.Framework;
-using Game.Domain.Wheel;
+using Game.Domain.Wheels;
 using Game.Domain.Zones;
 
 namespace Game.Tests.EditMode

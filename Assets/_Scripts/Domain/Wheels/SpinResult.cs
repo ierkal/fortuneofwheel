@@ -1,6 +1,6 @@
 ﻿using Game.Domain.Rewards;
 
-namespace Game.Domain.Wheel
+namespace Game.Domain.Wheels
 {
     public readonly struct SpinResult
     {

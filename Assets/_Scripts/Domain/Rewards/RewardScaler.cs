@@ -1,5 +1,5 @@
 ﻿using System;
-using Game.Domain.Wheel;
+using Game.Domain.Wheels;
 
 namespace Game.Domain.Rewards
 {

@@ -1,6 +1,6 @@
 ﻿using System;
 using NUnit.Framework;
-using Game.Domain.Inventory;
+using Game.Domain.Inventories;
 using Game.Domain.Rewards;
 
 namespace Game.Tests.EditMode

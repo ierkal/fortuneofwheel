@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using Game.Domain.Rewards;
 
-namespace Game.Domain.Inventory
+namespace Game.Domain.Inventories
 {
     public sealed class Inventory
     {

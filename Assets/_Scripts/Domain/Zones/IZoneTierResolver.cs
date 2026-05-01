@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using Game.Domain.Wheel;
+using Game.Domain.Wheels;
 
 namespace Game.Domain.Zones
 {
