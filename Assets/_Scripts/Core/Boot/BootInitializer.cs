@@ -2,13 +2,6 @@ using Game.Data.Configs;
 using UnityEngine;
 namespace Game.Core.Boot
 {
-    /// <summary>
-    /// Applies application-level configuration (target framerate, vSync) at startup.
-    ///
-    /// Single Responsibility: read GameConfigSO, apply to Unity's runtime settings.
-    /// It does not know about gameplay. Later, the composition root will sit
-    /// alongside this and handle gameplay wiring.
-    /// </summary>
     public sealed class BootInitializer : MonoBehaviour
     {
         #region Serialized Fields
