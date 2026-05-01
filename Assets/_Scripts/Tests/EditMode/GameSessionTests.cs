@@ -1,0 +1,457 @@
+﻿using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Game.Domain;
+using Game.Domain.Events;
+using Game.Domain.Rewards;
+using Game.Domain.Wheels;
+using Game.Domain.Zones;
+
+namespace Game.Tests.EditMode
+{
+    public class GameSessionTests
+    {
+        // ---------- shared test data ----------
+
+        private static readonly RewardId Grenade = new RewardId("grenade");
+        private static readonly RewardId Knife   = new RewardId("knife");
+        private static readonly RewardId GoldId  = new RewardId("gold");
+        private static readonly RewardId CashId  = new RewardId("cash");
+        private static readonly RewardId BombId  = new RewardId("bomb");
+
+        // ---------- initial state ----------
+
+        [Test]
+        public void NewSession_StartsAtZone1WithZeroCurrencyAndEmptyInventory()
+        {
+            GameSession session = MakeSession();
+
+            Assert.AreEqual(1, session.CurrentZone);
+            Assert.AreEqual(0, session.Gold);
+            Assert.AreEqual(0, session.Cash);
+            Assert.AreEqual(0, session.Inventory.Entries.Count);
+            Assert.AreEqual(0, session.RevivedZoneCount);
+        }
+
+        [Test]
+        public void CurrentTier_AtZone1_IsBronze()
+        {
+            GameSession session = MakeSession();
+            Assert.AreEqual(WheelTier.Bronze, session.CurrentTier);
+        }
+
+        [Test]
+        public void CurrentTier_AtZone5_IsSilver()
+        {
+            GameSession session = MakeSession();
+            AdvanceTo(session, zone: 5);
+            Assert.AreEqual(WheelTier.Silver, session.CurrentTier);
+        }
+
+        [Test]
+        public void CurrentTier_AtZone30_IsGold()
+        {
+            GameSession session = MakeSession();
+            AdvanceTo(session, zone: 30);
+            Assert.AreEqual(WheelTier.Gold, session.CurrentTier);
+        }
+
+        // ---------- Spin ----------
+
+        [Test]
+        public void Spin_FiresSpinStartedAndSpinResolvedEvents()
+        {
+            GameSession session = MakeSession();
+            bool startedFired = false;
+            bool resolvedFired = false;
+            session.SpinStarted += _ => startedFired = true;
+            session.SpinResolved += _ => resolvedFired = true;
+
+            session.Spin();
+
+            Assert.IsTrue(startedFired, "SpinStarted did not fire.");
+            Assert.IsTrue(resolvedFired, "SpinResolved did not fire.");
+        }
+
+        [Test]
+        public void Spin_OnRewardSlice_ReturnsRewardResult()
+        {
+            // Make a wheel where index 0 is the only weighted slice; it's a 5-grenade reward.
+            Wheel wheel = WheelWithSingleWeightedSlice(
+                weightedIndex: 0,
+                slice: NewSlice(Grenade, baseAmount: 5, growth: 0));
+            GameSession session = MakeSession(bronzeWheel: wheel);
+
+            SpinResult result = session.Spin();
+
+            Assert.IsFalse(result.IsBomb);
+            Assert.AreEqual(Grenade, result.Reward.Id);
+            Assert.AreEqual(5, result.Reward.Amount);
+        }
+
+        [Test]
+        public void Spin_OnBombSlice_ReturnsBombResult()
+        {
+            Wheel wheel = WheelWithSingleWeightedSlice(
+                weightedIndex: 3,
+                slice: NewSlice(BombId, baseAmount: 0, growth: 0, isBomb: true));
+            GameSession session = MakeSession(bronzeWheel: wheel);
+
+            SpinResult result = session.Spin();
+
+            Assert.IsTrue(result.IsBomb);
+            Assert.AreEqual(3, result.SliceIndex);
+        }
+
+        [Test]
+        public void Spin_AppliesRewardScalingAtCurrentZone()
+        {
+            // baseAmount=2, growth=3 → at zone 5: 2 + 4*3 = 14
+            Wheel wheel = WheelWithSingleWeightedSlice(
+                weightedIndex: 0,
+                slice: NewSlice(Grenade, baseAmount: 2, growth: 3));
+            GameSession session = MakeSession(bronzeWheel: wheel);
+            AdvanceTo(session, zone: 5); // tier becomes Silver, but bronze wheel reused via this helper
+
+            session = MakeSession(bronzeWheel: wheel, silverWheel: wheel, goldWheel: wheel);
+            AdvanceTo(session, zone: 5);
+
+            SpinResult result = session.Spin();
+
+            Assert.AreEqual(14, result.Reward.Amount);
+        }
+
+        // ---------- ApplyReward ----------
+
+        [Test]
+        public void ApplyReward_WithItemReward_AddsToInventoryAndFiresEvents()
+        {
+            GameSession session = MakeSession();
+            RevealedEvent? revealedSeen = null;
+            InventoryChangedEvent? inventorySeen = null;
+            session.Revealed += e => revealedSeen = e;
+            session.InventoryChanged += e => inventorySeen = e;
+
+            session.ApplyReward(new Reward(Grenade, 3));
+
+            Assert.AreEqual(3, session.Inventory.GetCount(Grenade));
+            Assert.IsTrue(revealedSeen.HasValue);
+            Assert.AreEqual(Grenade, revealedSeen.Value.Reward.Id);
+            Assert.IsTrue(inventorySeen.HasValue);
+            Assert.AreEqual(3, inventorySeen.Value.Delta);
+            Assert.AreEqual(3, inventorySeen.Value.NewTotal);
+        }
+
+        [Test]
+        public void ApplyReward_WithGoldId_IncreasesGoldNotInventory()
+        {
+            GameSession session = MakeSession();
+            InventoryChangedEvent? seen = null;
+            session.InventoryChanged += e => seen = e;
+
+            session.ApplyReward(new Reward(GoldId, 50));
+
+            Assert.AreEqual(50, session.Gold);
+            Assert.AreEqual(0, session.Inventory.Entries.Count);
+            Assert.IsTrue(seen.HasValue);
+            Assert.AreEqual(GoldId, seen.Value.Id);
+            Assert.AreEqual(50, seen.Value.NewTotal);
+        }
+
+        [Test]
+        public void ApplyReward_WithCashId_IncreasesCashNotInventory()
+        {
+            GameSession session = MakeSession();
+            session.ApplyReward(new Reward(CashId, 200));
+
+            Assert.AreEqual(200, session.Cash);
+            Assert.AreEqual(0, session.Inventory.Entries.Count);
+        }
+
+        [Test]
+        public void ApplyReward_AccumulatesGoldAcrossMultipleApplications()
+        {
+            GameSession session = MakeSession();
+            session.ApplyReward(new Reward(GoldId, 30));
+            session.ApplyReward(new Reward(GoldId, 70));
+            Assert.AreEqual(100, session.Gold);
+        }
+
+        // ---------- ApplyBomb ----------
+
+        [Test]
+        public void ApplyBomb_FiresBombHitEventWithCurrentZone()
+        {
+            GameSession session = MakeSession();
+            AdvanceTo(session, zone: 7);
+            BombHitEvent? seen = null;
+            session.BombHit += e => seen = e;
+
+            session.ApplyBomb();
+
+            Assert.IsTrue(seen.HasValue);
+            Assert.AreEqual(7, seen.Value.ZoneNumber);
+        }
+
+        [Test]
+        public void ApplyBomb_DoesNotChangeState()
+        {
+            GameSession session = MakeSession();
+            session.ApplyReward(new Reward(GoldId, 100));
+            AdvanceTo(session, zone: 3);
+
+            session.ApplyBomb();
+
+            Assert.AreEqual(3, session.CurrentZone);
+            Assert.AreEqual(100, session.Gold);
+        }
+
+        // ---------- AdvanceZone ----------
+
+        [Test]
+        public void AdvanceZone_IncrementsCurrentZoneAndFiresEvent()
+        {
+            GameSession session = MakeSession();
+            ZoneChangedEvent? seen = null;
+            session.ZoneChanged += e => seen = e;
+
+            session.AdvanceZone();
+
+            Assert.AreEqual(2, session.CurrentZone);
+            Assert.IsTrue(seen.HasValue);
+            Assert.AreEqual(1, seen.Value.PreviousZone);
+            Assert.AreEqual(2, seen.Value.NewZone);
+        }
+
+        [Test]
+        public void AdvanceZone_ToZone5_NewTierIsSilver()
+        {
+            GameSession session = MakeSession();
+            AdvanceTo(session, zone: 4);
+            ZoneChangedEvent? seen = null;
+            session.ZoneChanged += e => seen = e;
+
+            session.AdvanceZone();
+
+            Assert.AreEqual(WheelTier.Silver, seen.Value.NewTier);
+        }
+
+        // ---------- TryRevive ----------
+
+        [Test]
+        public void TryRevive_WithEnoughGold_DeductsGoldAndMarksZoneAndFiresEvent()
+        {
+            GameSession session = MakeSession(reviveCost: 50);
+            session.ApplyReward(new Reward(GoldId, 80));
+            AdvanceTo(session, zone: 7);
+            RevivedEvent? seen = null;
+            session.Revived += e => seen = e;
+
+            bool revived = session.TryRevive();
+
+            Assert.IsTrue(revived);
+            Assert.AreEqual(30, session.Gold);
+            Assert.IsTrue(session.IsZoneRevived(7));
+            Assert.IsTrue(seen.HasValue);
+            Assert.AreEqual(50, seen.Value.GoldSpent);
+            Assert.AreEqual(30, seen.Value.GoldRemaining);
+        }
+
+        [Test]
+        public void TryRevive_WithoutEnoughGold_ReturnsFalseAndChangesNothing()
+        {
+            GameSession session = MakeSession(reviveCost: 50);
+            session.ApplyReward(new Reward(GoldId, 30)); // not enough
+            AdvanceTo(session, zone: 7);
+            bool eventFired = false;
+            session.Revived += _ => eventFired = true;
+
+            bool revived = session.TryRevive();
+
+            Assert.IsFalse(revived);
+            Assert.AreEqual(30, session.Gold);
+            Assert.IsFalse(session.IsZoneRevived(7));
+            Assert.IsFalse(eventFired);
+        }
+
+        [Test]
+        public void TryRevive_MarksCurrentZoneAsSafe()
+        {
+            // Zone 7 is normally Bronze; after revive it should resolve to Silver.
+            GameSession session = MakeSession(reviveCost: 0);
+            AdvanceTo(session, zone: 7);
+            Assert.AreEqual(WheelTier.Bronze, session.CurrentTier);
+
+            session.TryRevive();
+
+            Assert.AreEqual(WheelTier.Silver, session.CurrentTier);
+        }
+
+        // ---------- Leave ----------
+
+        [Test]
+        public void Leave_FiresLeftThenGameOverWithLeaveReason()
+        {
+            GameSession session = MakeSession();
+            AdvanceTo(session, zone: 12);
+            List<string> order = new List<string>();
+            session.Left += _ => order.Add("Left");
+            session.GameOver += e => order.Add($"GameOver:{e.Reason}:{e.ZoneReached}");
+
+            session.Leave();
+
+            Assert.AreEqual(2, order.Count);
+            Assert.AreEqual("Left", order[0]);
+            Assert.AreEqual($"GameOver:{GameOverReason.Leave}:12", order[1]);
+        }
+
+        [Test]
+        public void Leave_ResetsAllStateToFresh()
+        {
+            GameSession session = MakeSession();
+            session.ApplyReward(new Reward(Grenade, 5));
+            session.ApplyReward(new Reward(GoldId, 100));
+            AdvanceTo(session, zone: 8);
+            session.TryRevive();
+
+            session.Leave();
+
+            Assert.AreEqual(1, session.CurrentZone);
+            Assert.AreEqual(0, session.Gold);
+            Assert.AreEqual(0, session.Cash);
+            Assert.AreEqual(0, session.Inventory.Entries.Count);
+            Assert.AreEqual(0, session.RevivedZoneCount);
+        }
+
+        // ---------- GiveUp ----------
+
+        [Test]
+        public void GiveUp_FiresGameOverWithBombReasonOnly()
+        {
+            GameSession session = MakeSession();
+            AdvanceTo(session, zone: 4);
+            bool leftFired = false;
+            GameOverEvent? gameOverSeen = null;
+            session.Left += _ => leftFired = true;
+            session.GameOver += e => gameOverSeen = e;
+
+            session.GiveUp();
+
+            Assert.IsFalse(leftFired, "GiveUp must NOT fire Left.");
+            Assert.IsTrue(gameOverSeen.HasValue);
+            Assert.AreEqual(GameOverReason.Bomb, gameOverSeen.Value.Reason);
+            Assert.AreEqual(4, gameOverSeen.Value.ZoneReached);
+        }
+
+        [Test]
+        public void GiveUp_ResetsAllStateToFresh()
+        {
+            GameSession session = MakeSession();
+            session.ApplyReward(new Reward(Knife, 3));
+            AdvanceTo(session, zone: 5);
+
+            session.GiveUp();
+
+            Assert.AreEqual(1, session.CurrentZone);
+            Assert.AreEqual(0, session.Inventory.Entries.Count);
+        }
+
+        // ---------- constructor validation ----------
+
+        [Test]
+        public void Constructor_WithMissingTierInWheels_ThrowsArgumentException()
+        {
+            Dictionary<WheelTier, Wheel> incomplete = new Dictionary<WheelTier, Wheel>
+            {
+                { WheelTier.Bronze, MakeUniformWheel(WheelTier.Bronze) },
+                { WheelTier.Silver, MakeUniformWheel(WheelTier.Silver) }
+                // Gold missing
+            };
+
+            Assert.Throws<ArgumentException>(() => new GameSession(
+                new SpinResolver(),
+                new RewardScaler(),
+                new ZoneTierResolver(5, 30),
+                new SeededRandomProvider(0),
+                incomplete,
+                GoldId,
+                CashId,
+                reviveCostGold: 50));
+        }
+
+        [Test]
+        public void Constructor_WithNegativeReviveCost_ThrowsArgumentOutOfRangeException()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => MakeSession(reviveCost: -1));
+        }
+
+        // ===========================================================
+        //  Test helpers
+        // ===========================================================
+
+        private static GameSession MakeSession(
+            Wheel bronzeWheel = null,
+            Wheel silverWheel = null,
+            Wheel goldWheel = null,
+            int reviveCost = 50)
+        {
+            Dictionary<WheelTier, Wheel> wheels = new Dictionary<WheelTier, Wheel>
+            {
+                { WheelTier.Bronze, bronzeWheel ?? MakeUniformWheel(WheelTier.Bronze) },
+                { WheelTier.Silver, silverWheel ?? MakeUniformWheel(WheelTier.Silver) },
+                { WheelTier.Gold,   goldWheel   ?? MakeUniformWheel(WheelTier.Gold) }
+            };
+            return new GameSession(
+                spinResolver: new SpinResolver(),
+                rewardScaler: new RewardScaler(),
+                zoneTierResolver: new ZoneTierResolver(safeInterval: 5, superInterval: 30),
+                random: new SeededRandomProvider(seed: 1),
+                wheelsByTier: wheels,
+                goldRewardId: GoldId,
+                cashRewardId: CashId,
+                reviveCostGold: reviveCost);
+        }
+
+        private static Wheel MakeUniformWheel(WheelTier tier)
+        {
+            List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
+            for (int i = 0; i < Wheel.SliceCount; i++)
+            {
+                slices.Add(NewSlice(Knife, baseAmount: 1, growth: 0));
+            }
+            return new Wheel(tier, slices);
+        }
+
+        private static Wheel WheelWithSingleWeightedSlice(int weightedIndex, SliceData slice)
+        {
+            List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
+            for (int i = 0; i < Wheel.SliceCount; i++)
+            {
+                slices.Add(i == weightedIndex
+                    ? slice
+                    : NewSlice(Knife, baseAmount: 1, growth: 0, weight: 0));
+            }
+            // Replace the target slice with one that has weight 1 (the only non-zero)
+            slices[weightedIndex] = new SliceData(
+                slice.RewardId, slice.BaseAmount, slice.GrowthPerZone,
+                weight: 1, slice.IsBomb);
+            return new Wheel(WheelTier.Bronze, slices);
+        }
+
+        private static SliceData NewSlice(RewardId id, int baseAmount, int growth, int weight = 1, bool isBomb = false)
+            => new SliceData(id, baseAmount, growth, weight, isBomb);
+
+        private static void AdvanceTo(GameSession session, int zone)
+        {
+            while (session.CurrentZone < zone) session.AdvanceZone();
+        }
+
+        private sealed class SeededRandomProvider : IRandomProvider
+        {
+            private readonly Random _random;
+            public SeededRandomProvider(int seed) => _random = new Random(seed);
+            public int Next(int minInclusive, int maxExclusive)
+                => _random.Next(minInclusive, maxExclusive);
+        }
+    }
+}
