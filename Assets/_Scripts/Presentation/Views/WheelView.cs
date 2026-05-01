@@ -21,19 +21,9 @@ namespace _Scripts.Presentation.Views
     
         private void OnEnable()
         {
-            Debug.Log($"[WheelView:{name}] OnEnable starting. Bus null? {_busProvider == null || _busProvider.Bus == null}");
-    
-            if (_busProvider == null || _busProvider.Bus == null)
-            {
-                Debug.LogError($"[WheelView:{name}] Bus is null at OnEnable — bailing.");
-                return;
-            }
-    
             _subs?.Dispose();
             _subs = new SubscriptionScope(_busProvider.Bus);
             _subs.Subscribe<SpinResolvedEvent>(OnSpinResolved);
-    
-            Debug.Log($"[WheelView:{name}] Subscribed to SpinResolvedEvent on bus {_busProvider.Bus.GetHashCode()}");
         }
     
         private void OnDisable()
@@ -43,7 +33,6 @@ namespace _Scripts.Presentation.Views
     
         private void OnSpinResolved(SpinResolvedEvent e)
         {
-            Debug.Log($"[WheelView:{name}] OnSpinResolved sliceIndex={e.SliceIndex}");
 
             float anglePerSlice = -360f / Wheel.SliceCount;
             float targetAngle = anglePerSlice * (_fullRotations * Wheel.SliceCount + e.SliceIndex);

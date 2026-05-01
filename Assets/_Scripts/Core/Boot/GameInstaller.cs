@@ -113,12 +113,7 @@ namespace Game.Core.Boot
         private void ForwardSessionEventsToBus()
         {
             _session.SpinStarted      += e => _bus.Publish(e);
-            //_session.SpinResolved     += e => _bus.Publish(e);
-            _session.SpinResolved += e =>
-            {
-                Debug.Log($"[GameInstaller] Forwarding SpinResolvedEvent sliceIndex={e.SliceIndex} on bus {_bus.GetHashCode()}");
-                _bus.Publish(e);
-            };
+            _session.SpinResolved     += e => _bus.Publish(e);
             _session.Revealed         += e => _bus.Publish(e);
             _session.BombHit          += e => _bus.Publish(e);
             _session.InventoryChanged += e => _bus.Publish(e);
@@ -173,14 +168,45 @@ namespace Game.Core.Boot
 
         private void OnStateChanged(IGameState state)
         {
-            
-            // temp code
             Debug.Log(
                 $"[State] {state.GetType().Name} | " +
                 $"Zone {_session.CurrentZone} ({_session.CurrentTier}) | " +
                 $"Gold {_session.Gold} | Cash {_session.Cash} | " +
                 $"Inventory items: {_session.Inventory.Entries.Count}");
 
+            UpdateButtonInteractability(state);
+            UpdatePanelVisibility(state);
+        }
+
+        private void UpdateButtonInteractability(IGameState state)
+        {
+            bool isIdle = state is IdleState;
+            bool isBombHit = state is BombHitState;
+            bool isGameOver = state is GameOverState;
+
+            if (_spinButtons != null)
+            {
+                foreach (Button btn in _spinButtons)
+                {
+                    if (btn != null) btn.interactable = isIdle;
+                }
+            }
+
+            if (_leaveButton != null)
+            {
+                WheelTier tier = _session.CurrentTier;
+                bool canLeave = isIdle && (tier == WheelTier.Silver || tier == WheelTier.Gold);
+                _leaveButton.interactable = canLeave;
+            }
+
+            if (_reviveButton  != null) _reviveButton.interactable  = isBombHit;
+            if (_giveUpButton  != null) _giveUpButton.interactable  = isBombHit;
+
+            if (_restartButton != null) _restartButton.interactable = isGameOver;
+        }
+
+        private void UpdatePanelVisibility(IGameState state)
+        {
             if (_deathScreenPanel != null)
             {
                 _deathScreenPanel.SetActive(state is BombHitState);
