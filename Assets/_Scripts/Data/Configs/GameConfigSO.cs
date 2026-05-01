@@ -1,30 +1,36 @@
 using UnityEngine;
+using Game.Domain.Rewards;
 
 namespace Game.Data.Configs
 {
-    [CreateAssetMenu(fileName = "GameConfig", menuName = "Game/Config/Game Config", order = 0)]
+    [CreateAssetMenu(menuName = "Game/Game Config", fileName = "GameConfig")]
     public sealed class GameConfigSO : ScriptableObject
     {
-        #region Serialized Fields
+        [Header("Display")]
+        [SerializeField, Min(0)] private int _targetFrameRate = 60;
+        [SerializeField, Range(0, 4)] private int _vSyncCount = 0;
 
-        [Header("Performance")]
-        [Tooltip("Target FPS")]
-        [SerializeField] private int _targetFrameRate = 60;
-
-        [Tooltip("0 = vSync off, 1 = vSync on.")]
-        [SerializeField] private int _vSyncCount = 0;
-
-        [Header("Persistence")]
+        [Header("Save")]
         [SerializeField] private string _saveFileName = "save.json";
 
-        #endregion
+        [Header("Currency")]
+        [SerializeField] private string _goldRewardId = "gold";
+        [SerializeField] private string _cashRewardId = "cash";
+        [SerializeField, Min(0)] private int _reviveCostGold = 50;
 
-        #region Public API
+        [Header("Animation")]
+        [SerializeField, Min(0.1f)] private float _spinDuration = 2.5f;
+        [SerializeField, Min(0.1f)] private float _heartbeatTransitionDuration = 0.45f;
 
         public int TargetFrameRate => _targetFrameRate;
         public int VSyncCount => _vSyncCount;
         public string SaveFileName => _saveFileName;
 
-        #endregion
+        public RewardId GoldRewardId => new RewardId(_goldRewardId);
+        public RewardId CashRewardId => new RewardId(_cashRewardId);
+        public int ReviveCostGold => _reviveCostGold;
+
+        public float SpinDuration => _spinDuration;
+        public float HeartbeatTransitionDuration => _heartbeatTransitionDuration;
     }
 }

@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50946bd914c9492e8d3b2bd7096cae9b, type: 3}
+  m_Name: so_gold_wheel
+  m_EditorClassIdentifier: 
+  _tier: 2
+  _slices:
+  - _reward: {fileID: 11400000, guid: 55c3985d2fbec8d448ecf0c9bd0edeb6, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 0
+    _weight: 2
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: 7f18f2d364fb95342bcc31934e5ed4f3, type: 2}
+    _baseAmount: 200
+    _growthPerZone: 50
+    _weight: 3
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: 479b2fd319920a34e999f0fa8e7be276, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 1
+    _weight: 2
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: 5f9eaddd734e8844c8fc0afd683c40ad, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 0
+    _weight: 1
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: 3e476a5af4e46a241935d0d51235fcca, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 0
+    _weight: 1
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: 6be75ba590a4a474b8a1134dc408fde5, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 0
+    _weight: 1
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: 0c01d268c387dc449abe7756c87da981, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 0
+    _weight: 1
+    _isBomb: 0
+  - _reward: {fileID: 11400000, guid: ecafded9b8e1b4e49869624da75994c9, type: 2}
+    _baseAmount: 1
+    _growthPerZone: 0
+    _weight: 1
+    _isBomb: 0
