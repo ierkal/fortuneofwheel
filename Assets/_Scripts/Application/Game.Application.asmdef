@@ -1,0 +1,14 @@
+{
+	"name": "Game.Application",
+	"rootNamespace": "Game.Application",
+	"references": ["Game.Domain", "Game.Data", "Game.Presentation", "Unity.TextMeshPro"],
+	"includePlatforms": [],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": false,
+	"precompiledReferences": [],
+	"autoReferenced": false,
+	"defineConstraints": [],
+	"versionDefines": [],
+	"noEngineReferences": false
+}
