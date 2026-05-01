@@ -59,8 +59,13 @@ namespace Game.Tests.EditMode
             machine.StateChanged += s => visited.Add(s.GetType());
 
             machine.RequestSpin();
+    
+            // SpinningState now waits for the animation event before progressing.
+            Assert.IsInstanceOf<SpinningState>(machine.Current);
+            Assert.AreEqual(typeof(SpinningState), visited[0]);
 
-            Assert.AreEqual(typeof(SpinningState),       visited[0]);
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+
             Assert.AreEqual(typeof(RevealingState),      visited[1]);
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
             Assert.AreEqual(typeof(IdleState),           visited[3]);
@@ -68,12 +73,16 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void RequestSpin_OnBombSlice_LandsInBombHitState()
+        public void RequestSpin_OnBombSlice_WaitsForAnimationThenLandsInBombHitState()
         {
             GameStateMachine machine = MakeMachine(rewardOnSpin: false);
             machine.ChangeState<IdleState>();
 
             machine.RequestSpin();
+
+            Assert.IsInstanceOf<SpinningState>(machine.Current);
+
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
             Assert.IsInstanceOf<BombHitState>(machine.Current);
         }
@@ -161,7 +170,52 @@ namespace Game.Tests.EditMode
 
             Assert.IsInstanceOf<GameOverState>(machine.Current);
         }
+// ---------- SpinningState wait semantics ----------
 
+        [Test]
+        public void SpinningState_BeforeAnimationEvent_StaysInSpinningState()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            machine.RequestSpin();
+            // Don't publish the animation event yet.
+
+            Assert.IsInstanceOf<SpinningState>(machine.Current);
+            Assert.AreEqual(1, machine.Context.Session.CurrentZone,
+                "Zone must NOT advance until the animation completes.");
+        }
+
+        [Test]
+        public void SpinningState_AfterRevive_FreshSubscriptionTriggersTransition()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: false, reviveCost: 50);
+            machine.Context.Session.ApplyReward(new Reward(GoldId, 100));
+            machine.ChangeState<IdleState>();
+
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            machine.RequestRevive();           
+
+            machine.RequestSpin();
+            Assert.IsInstanceOf<SpinningState>(machine.Current);
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            Assert.IsInstanceOf<BombHitState>(machine.Current);
+        }
+
+        [Test]
+        public void SpinningState_AfterExit_LateAnimationEventIsIgnored()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            machine.RequestSpin();
+            machine.ChangeState<IdleState>();
+
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+
+            Assert.IsInstanceOf<IdleState>(machine.Current,
+                "Late SpinAnimationCompletedEvent must be ignored after SpinningState exits.");
+        }
         [Test]
         public void RequestLeave_OnGoldZone_TransitionsToGameOver()
         {
@@ -274,6 +328,7 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
             Assert.AreEqual(typeof(IdleState),           visited[3]);
         }
+        
         private sealed class SeededRandomProvider : IRandomProvider
         {
             private readonly Random _random;

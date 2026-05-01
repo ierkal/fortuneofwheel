@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 4066924512689680715}
   - component: {fileID: 3030016509757254006}
   - component: {fileID: 6494740145756322658}
+  - component: {fileID: 7451081347479635834}
   m_Layer: 5
   m_Name: ui_spin_wheel
   m_TagString: Untagged
@@ -77,6 +78,23 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7451081347479635834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 986472949175448326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc144eb9fbdf48fea305f6b0143759b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _wheelRoot: {fileID: 4066924512689680715}
+  _config: {fileID: 11400000, guid: 0b1f1e3ea24294b44a06a9676dc8e296, type: 2}
+  _fullRotations: 4
+  _spinEase: 12
+  _busProvider: {fileID: 0}
 --- !u!1 &2972101558153617501
 GameObject:
   m_ObjectHideFlags: 0
