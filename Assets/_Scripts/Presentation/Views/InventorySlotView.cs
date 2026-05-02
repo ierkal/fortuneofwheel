@@ -1,4 +1,5 @@
-﻿using TMPro;
+﻿using DG.Tweening;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.Data.Rewards;
@@ -14,7 +15,7 @@ namespace Game.Presentation.Views
 
         public RectTransform Rect => (RectTransform)transform;
         public int CurrentCount => _currentCount;
-
+        private Tween _countTween;
         public void Setup(RewardSO reward)
         {
             _iconImage.sprite = reward.Icon;
@@ -25,6 +26,26 @@ namespace Game.Presentation.Views
         {
             _currentCount = count;
             _countText.text = count.ToString();
+        }
+        public void TickTo(int newCount, float duration)
+        {
+            _countTween?.Kill();
+            _countTween = DOTween.To(
+                    () => _currentCount,
+                    v =>
+                    {
+                        _currentCount = v;
+                        _countText.text = v.ToString();
+                    },
+                    newCount,
+                    duration)
+                .SetEase(Ease.OutQuad);
+        }
+
+        private void OnDisable()
+        {
+            _countTween?.Kill();
+            _countTween = null;
         }
 
     }

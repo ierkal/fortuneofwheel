@@ -11,7 +11,6 @@ namespace Game.Presentation.Views
     {
         [SerializeField] private EventBusProvider _busProvider;
         [SerializeField] private RewardCatalogSO _catalog;
-        [SerializeField] private GameConfigSO _config;
         [SerializeField] private RectTransform _slotsParent;
         [SerializeField] private InventorySlotView _slotPrefab;
 
@@ -23,7 +22,7 @@ namespace Game.Presentation.Views
         private void OnEnable()
         {
             _subs = new SubscriptionScope(_busProvider.Bus);
-            _subs.Subscribe<InventoryChangedEvent>(OnInventoryChanged);
+            _subs.Subscribe<RevealedEvent>(OnRevealed);
         }
 
         private void OnDisable()
@@ -32,26 +31,7 @@ namespace Game.Presentation.Views
             _subs = null;
         }
 
-        private void OnInventoryChanged(InventoryChangedEvent e)
-        {
-            if (IsCurrency(e.Id))
-            {
-                return;
-            }
-
-            InventorySlotView slot = GetOrCreateSlot(e.Id);
-            if (slot != null)
-            {
-                slot.SetCountImmediate(e.NewTotal);
-            }
-        }
-
-        private bool IsCurrency(RewardId id)
-        {
-            return id == _config.GoldRewardId || id == _config.CashRewardId;
-        }
-
-        private InventorySlotView GetOrCreateSlot(RewardId id)
+        public InventorySlotView GetOrCreateSlot(RewardId id)
         {
             string key = id.Value;
             if (_slotsById.TryGetValue(key, out InventorySlotView existing))
@@ -70,6 +50,11 @@ namespace Game.Presentation.Views
             slot.Setup(rewardSO);
             _slotsById[key] = slot;
             return slot;
+        }
+
+        private void OnRevealed(RevealedEvent e)
+        {
+            GetOrCreateSlot(e.Reward.Id);
         }
     }
 }

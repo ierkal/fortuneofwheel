@@ -103,7 +103,6 @@ namespace Game.Presentation.Views
             {
                 HideCardImmediate();
                 _busProvider.Bus.Publish(new CardAnimationCompletedEvent());
-                _busProvider.Bus.Publish(new RevealAnimationCompletedEvent());
             });
         }
 
