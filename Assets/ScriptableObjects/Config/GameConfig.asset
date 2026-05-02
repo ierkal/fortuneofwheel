@@ -15,3 +15,11 @@ MonoBehaviour:
   _targetFrameRate: 60
   _vSyncCount: 0
   _saveFileName: save.json
+  _goldRewardId: gold
+  _cashRewardId: cash
+  _reviveCostGold: 50
+  _spinDuration: 2.5
+  _heartbeatTransitionDuration: 0.45
+  _cardFlipDuration: 0.2
+  _cardHoldDuration: 1
+  _cardExitDuration: 0.15
