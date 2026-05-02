@@ -21,7 +21,15 @@ namespace Game.Data.Configs
         [Header("Animation")]
         [SerializeField, Min(0.1f)] private float _spinDuration = 2.5f;
         [SerializeField, Min(0.1f)] private float _heartbeatTransitionDuration = 0.45f;
-
+        
+        [Header("Reveal animation")]
+        [SerializeField, Range(0.05f, 2f)] private float _cardFlipDuration = 0.3f;
+        [SerializeField, Range(0.1f, 5f)]  private float _cardHoldDuration = 1.0f;
+        [SerializeField, Range(0.05f, 2f)] private float _cardExitDuration = 0.3f;
+        
+        public float CardFlipDuration => _cardFlipDuration;
+        public float CardHoldDuration => _cardHoldDuration;
+        public float CardExitDuration => _cardExitDuration;
         public int TargetFrameRate => _targetFrameRate;
         public int VSyncCount => _vSyncCount;
         public string SaveFileName => _saveFileName;

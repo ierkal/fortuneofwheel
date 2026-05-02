@@ -13,5 +13,7 @@ namespace Game.Data.Rewards
         public RewardId Id => new RewardId(_id);
         public string DisplayName => _displayName;
         public Sprite Icon => _icon;
+        
+        
     }
 }

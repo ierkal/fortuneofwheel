@@ -2829,7 +2829,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1465081798
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4125,6 +4125,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5450575214839594212, guid: 17bd6926023c99f41836358a3b378a93, type: 3}
+      propertyPath: _busProvider
+      value: 
+      objectReference: {fileID: 2068326774}
     - target: {fileID: 5485634451025268284, guid: 17bd6926023c99f41836358a3b378a93, type: 3}
       propertyPath: m_IsActive
       value: 1
