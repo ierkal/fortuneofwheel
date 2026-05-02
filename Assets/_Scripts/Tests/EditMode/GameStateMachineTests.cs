@@ -149,7 +149,8 @@ namespace Game.Tests.EditMode
         {
             GameStateMachine machine = MakeMachine(rewardOnSpin: false);
             machine.ChangeState<IdleState>();
-            machine.RequestSpin(); // → BombHitState
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent()); // ← drives Spinning → BombHit
 
             Assert.IsInstanceOf<BombHitState>(machine.Current);
             machine.RequestSpin();
@@ -164,7 +165,8 @@ namespace Game.Tests.EditMode
             GameStateMachine machine = MakeMachine(rewardOnSpin: false, reviveCost: 50);
             machine.Context.Session.ApplyReward(new Reward(GoldId, 100));
             machine.ChangeState<IdleState>();
-            machine.RequestSpin(); // → BombHitState
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
             machine.RequestRevive();
 
@@ -179,6 +181,7 @@ namespace Game.Tests.EditMode
             GameStateMachine machine = MakeMachine(rewardOnSpin: false, reviveCost: 100);
             machine.ChangeState<IdleState>();
             machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
             machine.RequestRevive();
 
@@ -191,7 +194,8 @@ namespace Game.Tests.EditMode
             GameStateMachine machine = MakeMachine(rewardOnSpin: false);
             machine.Context.Session.ApplyReward(new Reward(Knife, 5));
             machine.ChangeState<IdleState>();
-            machine.RequestSpin(); // → BombHitState
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
             machine.RequestGiveUp();
 
@@ -378,6 +382,8 @@ namespace Game.Tests.EditMode
             machine.StateChanged += s => visited.Add(s.GetType());
 
             machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
 
             Assert.AreEqual(4, visited.Count);
             Assert.AreEqual(typeof(SpinningState),       visited[0]);
