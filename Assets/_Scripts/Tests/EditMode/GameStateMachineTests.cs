@@ -60,18 +60,75 @@ namespace Game.Tests.EditMode
 
             machine.RequestSpin();
     
-            // SpinningState now waits for the animation event before progressing.
             Assert.IsInstanceOf<SpinningState>(machine.Current);
             Assert.AreEqual(typeof(SpinningState), visited[0]);
 
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
-            Assert.AreEqual(typeof(RevealingState),      visited[1]);
+            Assert.IsInstanceOf<RevealingState>(machine.Current,
+                "RevealingState now waits for RevealAnimationCompletedEvent.");
+            Assert.AreEqual(typeof(RevealingState), visited[1]);
+
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
             Assert.AreEqual(typeof(IdleState),           visited[3]);
             Assert.AreEqual(initialZone + 1, machine.Context.Session.CurrentZone);
         }
+// ---------- RevealingState wait semantics ----------
 
+        [Test]
+        public void RevealingState_BeforeAnimationEvent_StaysInRevealingState()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            // Now in RevealingState, do NOT publish RevealAnimationCompletedEvent.
+
+            Assert.IsInstanceOf<RevealingState>(machine.Current);
+            Assert.AreEqual(1, machine.Context.Session.CurrentZone,
+                "Zone must NOT advance until the reveal animation completes.");
+        }
+
+        [Test]
+        public void RevealingState_AppliesRewardOnEnterNotOnAnimationComplete()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            int initialItems = machine.Context.Session.Inventory.Entries.Count;
+
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            // Now in RevealingState. Reward should ALREADY be applied
+            // (we apply on Enter, not on animation completion).
+
+            Assert.AreEqual(initialItems + 1, machine.Context.Session.Inventory.Entries.Count,
+                "Reward must be applied when entering RevealingState, not when the animation completes.");
+        }
+
+        [Test]
+        public void RevealingState_AfterExit_LateAnimationEventIsIgnored()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            // Now in RevealingState. Force exit by publishing the reveal event.
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+            // Now in IdleState (after ZoneTransition pass-through).
+
+            // A late, duplicate reveal event must be ignored — RevealingState
+            // already disposed its subscription on Exit.
+            Type currentBefore = machine.Current.GetType();
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+
+            Assert.AreEqual(currentBefore, machine.Current.GetType(),
+                "Late RevealAnimationCompletedEvent must not affect FSM after RevealingState exits.");
+        }
         [Test]
         public void RequestSpin_OnBombSlice_WaitsForAnimationThenLandsInBombHitState()
         {
