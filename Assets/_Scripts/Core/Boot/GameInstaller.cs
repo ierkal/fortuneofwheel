@@ -10,6 +10,7 @@ using Game.Domain.Rewards;
 using Game.Domain.Wheels;
 using Game.Domain.Zones;
 using Game.Presentation;
+using Game.Presentation.Views;
 
 namespace Game.Core.Boot
 {
@@ -33,6 +34,10 @@ namespace Game.Core.Boot
         [SerializeField] private GameObject _deathScreenPanel;
         [SerializeField] private GameObject _gameOverPanel;
 
+        
+        [Header("Death Screen Currency Display")]
+        [SerializeField] private CurrencyView _deathScreenGold;
+        [SerializeField] private CurrencyView _deathScreenCash;
         #endregion
 
         #region Private state
@@ -176,8 +181,16 @@ namespace Game.Core.Boot
 
             UpdateButtonInteractability(state);
             UpdatePanelVisibility(state);
+            UpdateDeathScreenCurrency(state);
         }
 
+        private void UpdateDeathScreenCurrency(IGameState state)
+        {
+            if (state is not BombHitState) return;
+    
+            if (_deathScreenGold != null) _deathScreenGold.SetCount(_session.Gold);
+            if (_deathScreenCash != null) _deathScreenCash.SetCount(_session.Cash);
+        }
         private void UpdateButtonInteractability(IGameState state)
         {
             bool isIdle = state is IdleState;

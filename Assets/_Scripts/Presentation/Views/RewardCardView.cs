@@ -64,12 +64,10 @@ namespace Game.Presentation.Views
 
         private void PlayRevealSequence(RewardSO rewardSO, int amount)
         {
-            // Pre-populate card-front so it's ready at the swap point.
             _iconImage.sprite = rewardSO.Icon;
             _titleText.text   = rewardSO.DisplayName;
             _amountText.text  = $"x{amount}";
 
-            // Start hidden: scale (0, 0, 1), card-back ready.
             _cardBack.SetActive(true);
             _cardFront.SetActive(false);
             _cardRoot.localScale = Vector3.zero;
@@ -79,40 +77,32 @@ namespace Game.Presentation.Views
             _activeSequence?.Kill();
             _activeSequence = DOTween.Sequence();
 
-            // Phase 1: card-back pops in (scale 0 → 1 on both axes, with overshoot).
             _activeSequence.Append(
                 _cardRoot.DOScale(1f, 0.2f).SetEase(Ease.OutBack));
 
-            // Phase 2: hold card-back visible so the player registers it.
             _activeSequence.AppendInterval(0.3f);
 
-            // Phase 3a: card folds to edge (scale.x 1 → 0). Y stays at 1.
             _activeSequence.Append(
                 _cardRoot.DOScaleX(0f, flipHalf).SetEase(Ease.InQuad));
 
-            // Mid-flip: swap faces while card is edge-on (invisible).
             _activeSequence.AppendCallback(() =>
             {
                 _cardBack.SetActive(false);
                 _cardFront.SetActive(true);
             });
 
-            // Phase 3b: card-front unfolds (scale.x 0 → 1).
             _activeSequence.Append(
                 _cardRoot.DOScaleX(1f, flipHalf).SetEase(Ease.OutQuad));
 
-            // Phase 4: hold for the player to read the reward.
             _activeSequence.AppendInterval(_config.CardHoldDuration);
 
-            // Phase 5: pop out — scale to zero on both axes, with anticipation.
             _activeSequence.Append(
                 _cardRoot.DOScale(0f, _config.CardExitDuration).SetEase(Ease.InBack));
 
-            // Signal the FSM.
             _activeSequence.OnComplete(() =>
             {
                 HideCardImmediate();
-                _busProvider.Bus.Publish(new RevealAnimationCompletedEvent());
+                _busProvider.Bus.Publish(new CardAnimationCompletedEvent());
             });
         }
 
