@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Game.Domain.Wheels;
+using UnityEngine;
 
 namespace Game.Core.States
 {
@@ -89,8 +90,10 @@ namespace Game.Core.States
 
         public void RequestRestart()
         {
+    
             if (Current is GameOverState)
             {
+                Context.Session.ResetForRestart();
                 ChangeState<IdleState>();
             }
         }

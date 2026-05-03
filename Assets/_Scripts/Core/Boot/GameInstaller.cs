@@ -33,7 +33,6 @@ namespace Game.Core.Boot
 
         [Header("UI Panels (toggled by state)")]
         [SerializeField] private GameObject _deathScreenPanel;
-        [SerializeField] private GameObject _gameOverPanel;
 
         
         [Header("Death Screen Currency Display")]
@@ -162,6 +161,7 @@ namespace Game.Core.Boot
             _session.Left             += e => _bus.Publish(e);
             _session.GameOver         += e => _bus.Publish(e);
             _session.SessionReset    += e => _bus.Publish(e);
+            _session.LeaveSummary += e => _bus.Publish(e);
         }
 
         #endregion
@@ -304,10 +304,6 @@ namespace Game.Core.Boot
             if (_deathScreenPanel != null)
             {
                 _deathScreenPanel.SetActive(state is BombHitState);
-            }
-            if (_gameOverPanel != null)
-            {
-                _gameOverPanel.SetActive(state is GameOverState);
             }
         }
 
