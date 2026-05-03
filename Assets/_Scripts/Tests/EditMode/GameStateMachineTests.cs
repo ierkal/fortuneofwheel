@@ -17,7 +17,6 @@ namespace Game.Tests.EditMode
         private static readonly RewardId BombId = new RewardId("bomb");
         private static readonly RewardId Knife  = new RewardId("knife");
 
-        // ---------- registration ----------
 
         [Test]
         public void ChangeState_ToUnregisteredType_ThrowsInvalidOperationException()
@@ -46,7 +45,6 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(typeof(IdleState), visited[0]);
         }
 
-        // ---------- normal flow ----------
 
         [Test]
         public void RequestSpin_OnRewardSlice_FlowsThroughToIdleAtNextZone()
@@ -79,7 +77,6 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(typeof(IdleState), visited[3]);
             Assert.AreEqual(initialZone + 1, machine.Context.Session.CurrentZone);
         }
-// ---------- RevealingState wait semantics ----------
 
         [Test]
         public void RevealingState_BeforeAnimationEvent_StaysInRevealingState()
@@ -89,7 +86,6 @@ namespace Game.Tests.EditMode
 
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
-            // Now in RevealingState, do NOT publish RevealAnimationCompletedEvent.
 
             Assert.IsInstanceOf<RevealingState>(machine.Current);
             Assert.AreEqual(1, machine.Context.Session.CurrentZone,
@@ -106,8 +102,6 @@ namespace Game.Tests.EditMode
 
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
-            // Now in RevealingState. Reward should ALREADY be applied
-            // (we apply on Enter, not on animation completion).
 
             Assert.AreEqual(initialItems + 1, machine.Context.Session.Inventory.Entries.Count,
                 "Reward must be applied when entering RevealingState, not when the animation completes.");
@@ -121,12 +115,8 @@ namespace Game.Tests.EditMode
 
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
-            // Now in RevealingState. Force exit by publishing the reveal event.
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
-            // Now in IdleState (after ZoneTransition pass-through).
 
-            // A late, duplicate reveal event must be ignored — RevealingState
-            // already disposed its subscription on Exit.
             Type currentBefore = machine.Current.GetType();
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
 
@@ -154,14 +144,13 @@ namespace Game.Tests.EditMode
             GameStateMachine machine = MakeMachine(rewardOnSpin: false);
             machine.ChangeState<IdleState>();
             machine.RequestSpin();
-            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent()); // ← drives Spinning → BombHit
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent()); 
 
             Assert.IsInstanceOf<BombHitState>(machine.Current);
             machine.RequestSpin();
             Assert.IsInstanceOf<BombHitState>(machine.Current);
         }
 
-        // ---------- bomb / revive / give up ----------
 
         [Test]
         public void RequestRevive_WithEnoughGold_TransitionsToIdleAndMarksZoneSafe()
@@ -208,23 +197,25 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(0, machine.Context.Session.Inventory.Entries.Count);
         }
         [Test]
-        public void RequestGiveUp_FiresSessionResetEvent()
+        public void RequestRestart_FromGameOver_FiresSessionResetEvent()
         {
-            GameStateMachine machine = MakeMachine(rewardOnSpin: false);
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            for (int i = 0; i < 4; i++)
+            {
+                machine.Context.Session.AdvanceZone();
+            }
             machine.ChangeState<IdleState>();
-            machine.RequestSpin();
-            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            machine.RequestLeave();
 
             bool sessionResetFired = false;
             machine.Context.Bus.Subscribe<SessionResetEvent>(_ => sessionResetFired = true);
 
-            machine.RequestGiveUp();
+            machine.RequestRestart();
 
             Assert.IsTrue(sessionResetFired,
-                "GiveUp must publish SessionResetEvent so views can clear their state.");
+                "Restart must publish SessionResetEvent so views (including LeaveSummaryView) clear.");
         }
 
-        // ---------- leave ----------
 
         [Test]
         public void RequestLeave_OnBronzeZone_IsIgnored()
@@ -251,7 +242,6 @@ namespace Game.Tests.EditMode
 
             Assert.IsInstanceOf<GameOverState>(machine.Current);
         }
-// ---------- SpinningState wait semantics ----------
 
         [Test]
         public void SpinningState_BeforeAnimationEvent_StaysInSpinningState()
@@ -312,8 +302,6 @@ namespace Game.Tests.EditMode
             Assert.IsInstanceOf<GameOverState>(machine.Current);
         }
 
-        // ---------- restart ----------
-
         [Test]
         public void RequestRestart_FromGameOver_ReturnsToIdle()
         {
@@ -331,10 +319,6 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(1, machine.Context.Session.CurrentZone);
         }
 
-        // ===========================================================
-        //  Helpers
-        // ===========================================================
-
         private static GameStateMachine MakeMachine(bool rewardOnSpin, int reviveCost = 50)
         {
             GameStateMachine machine = MakeMachineCore(rewardOnSpin, reviveCost);
@@ -347,7 +331,6 @@ namespace Game.Tests.EditMode
             return machine;
         }
 
-        // Used by tests that want to verify behavior when GameOverState is missing.
         private static GameStateMachine MakeMachineWithoutGameOverState(bool rewardOnSpin)
         {
             GameStateMachine machine = MakeMachineCore(rewardOnSpin, reviveCost: 50);
@@ -368,7 +351,7 @@ namespace Game.Tests.EditMode
             List<SliceData> slices = new List<SliceData>(Wheel.SliceCount) { targetSlice };
             for (int i = 1; i < Wheel.SliceCount; i++)
             {
-                slices.Add(new SliceData(Knife, 1, 0, 0, false)); // weight 0 → never picked
+                slices.Add(new SliceData(Knife, 1, 0, 0, false)); 
             }
 
             Dictionary<WheelTier, Wheel> wheels = new Dictionary<WheelTier, Wheel>
@@ -412,8 +395,6 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
             Assert.AreEqual(typeof(IdleState),           visited[3]);
         }
-        // ---------- ZoneTransitionState wait semantics ----------
-
         [Test]
         public void ZoneTransitionState_BeforeAnimationEvent_StaysInZoneTransitionState()
         {
@@ -423,7 +404,6 @@ namespace Game.Tests.EditMode
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
-            // Now in ZoneTransitionState, do NOT publish ZoneTransitionAnimationCompletedEvent.
 
             Assert.IsInstanceOf<ZoneTransitionState>(machine.Current);
         }
@@ -438,8 +418,6 @@ namespace Game.Tests.EditMode
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
-            // Now in ZoneTransitionState. Zone should ALREADY be advanced
-            // (we advance on Enter, not on animation completion).
 
             Assert.AreEqual(initialZone + 1, machine.Context.Session.CurrentZone,
                 "Zone must advance when entering ZoneTransitionState, not when the animation completes.");
@@ -454,9 +432,7 @@ namespace Game.Tests.EditMode
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
-            // Now in ZoneTransitionState. Force exit by publishing the event.
             machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
-            // Now in IdleState.
 
             Type currentBefore = machine.Current.GetType();
             machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());

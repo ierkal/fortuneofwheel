@@ -53,7 +53,7 @@ namespace Game.Domain
         public event Action<LeftEvent> Left;
         public event Action<GameOverEvent> GameOver;
         public event Action<SessionResetEvent> SessionReset;
-
+        public event Action<LeaveSummaryEvent> LeaveSummary;
         #endregion
 
         #region Construction
@@ -172,12 +172,32 @@ namespace Game.Domain
         public void Leave()
         {
             int zoneReached = CurrentZone;
-            Left?.Invoke(new LeftEvent(zoneReached));
-            ResetState();
-            SessionReset?.Invoke(new SessionResetEvent()); 
-            GameOver?.Invoke(new GameOverEvent(zoneReached, GameOverReason.Leave));
-        }
 
+            List<Reward> snapshot = SnapshotInventory();
+
+            Left?.Invoke(new LeftEvent(zoneReached));
+            LeaveSummary?.Invoke(new LeaveSummaryEvent(zoneReached, snapshot));
+            GameOver?.Invoke(new GameOverEvent(zoneReached, GameOverReason.Leave));
+
+        }
+        private List<Reward> SnapshotInventory()
+        {
+            List<Reward> snapshot = new List<Reward>(_inventory.Entries.Count + 2);
+
+            if (Gold > 0) snapshot.Add(new Reward(_goldRewardId, Gold));
+            if (Cash > 0) snapshot.Add(new Reward(_cashRewardId, Cash));
+
+            foreach (var pair in _inventory.Entries)
+            {
+                snapshot.Add(new Reward(pair.Key, pair.Value));
+            }
+            return snapshot;
+        }
+        public void ResetForRestart()
+        {
+            ResetState();
+            SessionReset?.Invoke(new SessionResetEvent());
+        }
         public void GiveUp()
         {
             int zoneReached = CurrentZone;
