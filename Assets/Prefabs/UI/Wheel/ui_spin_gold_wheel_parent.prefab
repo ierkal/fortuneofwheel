@@ -103,5 +103,9 @@ PrefabInstance:
       propertyPath: m_Sprite
       value: 
       objectReference: {fileID: 21300000, guid: 26944e648720cf449a691fca93d57b27, type: 3}
+    - target: {fileID: 7253164057868910990, guid: 585081a7334e9d8439bbcfc6dcb948e6, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 2a5c25bd5c6ed714f99f12a9e065098a, type: 3}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 585081a7334e9d8439bbcfc6dcb948e6, type: 3}

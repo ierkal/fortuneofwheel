@@ -30,15 +30,21 @@ namespace _Scripts.Presentation.Views
         {
             _subs?.Dispose();
         }
-    
         private void OnSpinResolved(SpinResolvedEvent e)
         {
-
-            float anglePerSlice = -360f / Wheel.SliceCount;
-            float targetAngle = anglePerSlice * (_fullRotations * Wheel.SliceCount + e.SliceIndex);
-        
+            float currentNorm = _wheelRoot.localEulerAngles.z % 360f;
+            if (currentNorm > 0) currentNorm -= 360f;
+    
+            float anglePerSlice = 360f / Wheel.SliceCount;
+            float targetNorm = (anglePerSlice * e.SliceIndex) % 360f;
+            if (targetNorm > 0) targetNorm -= 360f;
+    
+            float delta = targetNorm - currentNorm;
+            if (delta > 0) delta -= 360f;
+            float totalDelta = -360f * _fullRotations + delta;
+    
             _wheelRoot
-                .DOLocalRotate(new Vector3(0, 0, targetAngle), _config.SpinDuration, RotateMode.LocalAxisAdd)
+                .DOLocalRotate(new Vector3(0, 0, totalDelta), _config.SpinDuration, RotateMode.LocalAxisAdd)
                 .SetEase(_spinEase)
                 .OnComplete(() => _busProvider.Bus.Publish(new SpinAnimationCompletedEvent()));
         }
