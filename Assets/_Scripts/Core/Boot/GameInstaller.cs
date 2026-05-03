@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.Core.Services;
@@ -41,7 +42,7 @@ namespace Game.Core.Boot
         #endregion
 
         #region Private state
-
+        private bool _bonusInProgress = false;
         private IEventBus _bus;
         private GameSession _session;
         private GameStateMachine _machine;
@@ -62,11 +63,26 @@ namespace Game.Core.Boot
             _bus.Subscribe<ZoneStripSlideCompletedEvent>(OnStripSlideCompleted);
             _bus.Subscribe<WheelSwapCompletedEvent>(OnWheelSwapCompleted);
             _bus.Subscribe<ZoneChangedEvent>(OnZoneChangedResetGate);
+            _bus.Subscribe<BonusAnimationStartedEvent>(OnBonusAnimationStarted);
+            _bus.Subscribe<BonusAnimationCompletedEvent>(OnBonusAnimationCompleted);
             
             WireButtons();
             HookStateChanges();
 
             _machine.ChangeState<IdleState>();
+        }
+
+        private void Start()
+        {
+            if (_config.StartingZone > 1)
+            {
+                int targetZone = _config.StartingZone;
+                while (_session.CurrentZone < targetZone)
+                {
+                    _session.AdvanceZone();
+                }
+                Debug.LogWarning($"[GameInstaller] StartingZone={targetZone} applied. TURN OFF before shipping.");
+            }
         }
 
         private void Update()
@@ -118,6 +134,7 @@ namespace Game.Core.Boot
                 _session.ApplyReward(new Reward(_config.GoldRewardId, _config.StartingGold));
                 Debug.LogWarning($"[GameInstaller] StartingGold={_config.StartingGold} applied. TURN OFF before shipping.");
             }
+
         }
 
         private void BuildStateMachine()
@@ -198,7 +215,6 @@ namespace Game.Core.Boot
         }
         private void OnZoneChangedResetGate(ZoneChangedEvent _)
         {
-            // New zone change cycle — reset the gate flags.
             _stripSlideArrived = false;
             _wheelSwapArrived = false;
         }
@@ -207,6 +223,32 @@ namespace Game.Core.Boot
         {
             _stripSlideArrived = true;
             TryAdvanceFSM();
+        }
+        private void OnBonusAnimationStarted(BonusAnimationStartedEvent _)
+        {
+            _bonusInProgress = true;
+            if (_spinButtons != null)
+            {
+                foreach (Button btn in _spinButtons)
+                {
+                    if (btn != null) btn.interactable = false;
+                }
+            }
+        }
+
+        private void OnBonusAnimationCompleted(BonusAnimationCompletedEvent _)
+        {
+            _bonusInProgress = false;
+            if (_machine.Current is Game.Core.States.IdleState)
+            {
+                if (_spinButtons != null)
+                {
+                    foreach (Button btn in _spinButtons)
+                    {
+                        if (btn != null) btn.interactable = true;
+                    }
+                }
+            }
         }
 
         private void OnWheelSwapCompleted(WheelSwapCompletedEvent _)
@@ -241,20 +283,19 @@ namespace Game.Core.Boot
             {
                 foreach (Button btn in _spinButtons)
                 {
-                    if (btn != null) btn.interactable = isIdle;
+                    if (btn != null) btn.interactable = isIdle && !_bonusInProgress;
                 }
             }
-
+    
             if (_leaveButton != null)
             {
                 WheelTier tier = _session.CurrentTier;
-                bool canLeave = isIdle && (tier == WheelTier.Silver || tier == WheelTier.Gold);
+                bool canLeave = isIdle && (tier == WheelTier.Silver || tier == WheelTier.Gold) && !_bonusInProgress;
                 _leaveButton.interactable = canLeave;
             }
 
             if (_reviveButton  != null) _reviveButton.interactable  = isBombHit;
             if (_giveUpButton  != null) _giveUpButton.interactable  = isBombHit;
-
             if (_restartButton != null) _restartButton.interactable = isGameOver;
         }
 

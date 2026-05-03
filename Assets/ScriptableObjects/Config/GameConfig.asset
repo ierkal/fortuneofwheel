@@ -27,5 +27,6 @@ MonoBehaviour:
   _wheelSwapDuration: 0.6
   _disableBombs: 0
   _startingGold: 100
+  _startingZone: 28
   _zoneSlideDuration: 0.5
   _maxZones: 0

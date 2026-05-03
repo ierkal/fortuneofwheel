@@ -28,7 +28,11 @@ namespace Game.Presentation.Views
         [SerializeField] private TMP_Text _amountText;
         [SerializeField] private TMP_Text _titleText;
 
+        [Header("Behavior flags")]
+        [Tooltip("Reward cards on the death screen subscribe to BombHitEvent.")]
         [SerializeField] private bool _isBombDisplay = false;
+        [Tooltip("Bonus cards subscribe to BonusRewardEvent (super-zone arrival).")]
+        [SerializeField] private bool _isBonusDisplay = false;
 
         private SubscriptionScope _subs;
         private Sequence _activeSequence;
@@ -38,17 +42,27 @@ namespace Game.Presentation.Views
             if (_busProvider == null || _busProvider.Bus == null)
             {
                 Debug.LogWarning(
-                    $"[RewardCardView:{name}] OnEnable but bus is unavailable. " +
-                    $"Subscription skipped — re-wire EventBusProvider in inspector.");
+                    $"[RewardCardView:{name}] OnEnable but bus is unavailable. Skipping.");
                 return;
+            }
+
+            if (_isBombDisplay && _isBonusDisplay)
+            {
+                Debug.LogError(
+                    $"[RewardCardView:{name}] Both _isBombDisplay and _isBonusDisplay are true — invalid configuration.");
             }
 
             HideCardImmediate();
 
             _subs = new SubscriptionScope(_busProvider.Bus);
+
             if (_isBombDisplay)
             {
                 _subs.Subscribe<BombHitEvent>(OnBombHit);
+            }
+            else if (_isBonusDisplay)
+            {
+                _subs.Subscribe<BonusRewardEvent>(OnBonusReward);
             }
             else
             {
@@ -71,11 +85,33 @@ namespace Game.Presentation.Views
             {
                 Debug.LogError(
                     $"[RewardCardView] No RewardSO for reward id '{e.Reward.Id.Value}'. " +
-                    $"Skipping animation; firing completion to unblock FSM.");
+                    $"Skipping animation; firing CardAnimationCompletedEvent to unblock FSM.");
                 _busProvider.Bus.Publish(new CardAnimationCompletedEvent());
                 return;
             }
             PlayRevealSequence(rewardSO, e.Reward.Amount);
+        }
+
+        private void OnBombHit(BombHitEvent e)
+        {
+            if (!_catalog.TryGet(_config.BombRewardId, out RewardSO bombSO))
+            {
+                Debug.LogError(
+                    $"[RewardCardView:{name}] No RewardSO for bomb id '{_config.BombRewardId.Value}'.");
+                return;
+            }
+            PlayBombSequence(bombSO);
+        }
+
+        private void OnBonusReward(BonusRewardEvent e)
+        {
+            if (!_catalog.TryGet(e.RewardId, out RewardSO bonusSO))
+            {
+                Debug.LogError(
+                    $"[RewardCardView:{name}] No RewardSO for bonus id '{e.RewardId.Value}'.");
+                return;
+            }
+            PlayBonusSequence(bonusSO);
         }
 
         private void PlayRevealSequence(RewardSO rewardSO, int amount)
@@ -85,18 +121,9 @@ namespace Game.Presentation.Views
             _amountText.text = $"x{amount}";
             _amountText.gameObject.SetActive(true);
 
-            BuildCardSequence(publishCompletion: true);
-        }
-        private void OnBombHit(BombHitEvent e)
-        {
-            if (!_catalog.TryGet(_config.BombRewardId, out RewardSO bombSO))
-            {
-                Debug.LogError(
-                    $"[RewardCardView:{name}] No RewardSO for bomb id " +
-                    $"'{_config.BombRewardId.Value}'. Bomb card will not display.");
-                return;
-            }
-            PlayBombSequence(bombSO);
+            BuildCardSequence(
+                addExitPopOut: true,
+                onComplete: () => _busProvider.Bus.Publish(new CardAnimationCompletedEvent()));
         }
 
         private void PlayBombSequence(RewardSO bombSO)
@@ -106,10 +133,24 @@ namespace Game.Presentation.Views
             _amountText.text = "";
             _amountText.gameObject.SetActive(false);
 
-            BuildCardSequence(publishCompletion: false);
+            BuildCardSequence(addExitPopOut: false, onComplete: null);
         }
 
-        private void BuildCardSequence(bool publishCompletion)
+        private void PlayBonusSequence(RewardSO bonusSO)
+        {
+            _iconImage.sprite = bonusSO.Icon;
+            _titleText.text = bonusSO.DisplayName;
+            _amountText.text = "x1";
+            _amountText.gameObject.SetActive(true);
+
+            _busProvider.Bus.Publish(new BonusAnimationStartedEvent());
+
+            BuildCardSequence(
+                addExitPopOut: true,
+                onComplete: () => _busProvider.Bus.Publish(new BonusAnimationCompletedEvent()));
+        }
+
+        private void BuildCardSequence(bool addExitPopOut, System.Action onComplete)
         {
             _cardBack.SetActive(true);
             _cardFront.SetActive(false);
@@ -137,7 +178,7 @@ namespace Game.Presentation.Views
 
             _activeSequence.AppendInterval(_config.CardHoldDuration);
 
-            if (publishCompletion)
+            if (addExitPopOut)
             {
                 _activeSequence.Append(
                     _cardRoot.DOScale(0f, _config.CardExitDuration).SetEase(Ease.InBack));
@@ -145,11 +186,11 @@ namespace Game.Presentation.Views
 
             _activeSequence.OnComplete(() =>
             {
-                if (publishCompletion)
+                if (addExitPopOut)
                 {
                     HideCardImmediate();
-                    _busProvider.Bus.Publish(new CardAnimationCompletedEvent());
                 }
+                onComplete?.Invoke();
             });
         }
 
