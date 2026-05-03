@@ -16,8 +16,9 @@ namespace Game.Data.Configs
         [Header("Currency")]
         [SerializeField] private string _goldRewardId = "gold";
         [SerializeField] private string _cashRewardId = "cash";
+        [SerializeField] private string _bombRewardId = "bomb";
+        
         [SerializeField, Min(0)] private int _reviveCostGold = 50;
-
         [Header("Animation")]
         [SerializeField, Min(0.1f)] private float _spinDuration = 2.5f;
         [SerializeField, Min(0.1f)] private float _heartbeatTransitionDuration = 0.45f;
@@ -38,6 +39,7 @@ namespace Game.Data.Configs
         public int TargetFrameRate => _targetFrameRate;
         public int VSyncCount => _vSyncCount;
         public string SaveFileName => _saveFileName;
+        public RewardId BombRewardId => new RewardId(_bombRewardId);
 
         public RewardId GoldRewardId => new RewardId(_goldRewardId);
         public RewardId CashRewardId => new RewardId(_cashRewardId);

@@ -207,6 +207,22 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(1, machine.Context.Session.CurrentZone);
             Assert.AreEqual(0, machine.Context.Session.Inventory.Entries.Count);
         }
+        [Test]
+        public void RequestGiveUp_FiresSessionResetEvent()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: false);
+            machine.ChangeState<IdleState>();
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+
+            bool sessionResetFired = false;
+            machine.Context.Bus.Subscribe<SessionResetEvent>(_ => sessionResetFired = true);
+
+            machine.RequestGiveUp();
+
+            Assert.IsTrue(sessionResetFired,
+                "GiveUp must publish SessionResetEvent so views can clear their state.");
+        }
 
         // ---------- leave ----------
 

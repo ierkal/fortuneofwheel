@@ -23,6 +23,7 @@ namespace Game.Presentation.Views
         {
             _subs = new SubscriptionScope(_busProvider.Bus);
             _subs.Subscribe<RevealedEvent>(OnRevealed);
+            _subs.Subscribe<SessionResetEvent>(OnSessionReset);
         }
 
         private void OnDisable()
@@ -55,6 +56,14 @@ namespace Game.Presentation.Views
         private void OnRevealed(RevealedEvent e)
         {
             GetOrCreateSlot(e.Reward.Id);
+        }
+        private void OnSessionReset(SessionResetEvent _)
+        {
+            foreach (var pair in _slotsById)
+            {
+                Destroy(pair.Value.gameObject);
+            }
+            _slotsById.Clear();
         }
     }
 }

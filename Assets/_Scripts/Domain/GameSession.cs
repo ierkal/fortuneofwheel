@@ -52,6 +52,7 @@ namespace Game.Domain
         public event Action<RevivedEvent> Revived;
         public event Action<LeftEvent> Left;
         public event Action<GameOverEvent> GameOver;
+        public event Action<SessionResetEvent> SessionReset;
 
         #endregion
 
@@ -173,6 +174,7 @@ namespace Game.Domain
             int zoneReached = CurrentZone;
             Left?.Invoke(new LeftEvent(zoneReached));
             ResetState();
+            SessionReset?.Invoke(new SessionResetEvent()); 
             GameOver?.Invoke(new GameOverEvent(zoneReached, GameOverReason.Leave));
         }
 
@@ -180,8 +182,10 @@ namespace Game.Domain
         {
             int zoneReached = CurrentZone;
             ResetState();
+            SessionReset?.Invoke(new SessionResetEvent());
             GameOver?.Invoke(new GameOverEvent(zoneReached, GameOverReason.Bomb));
         }
+
 
         #endregion
 
