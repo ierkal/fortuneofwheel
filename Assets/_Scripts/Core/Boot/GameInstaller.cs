@@ -88,6 +88,12 @@ namespace Game.Core.Boot
             _bus = new EventBus();
 
             IReadOnlyDictionary<WheelTier, Wheel> wheels = _zoneProgression.BuildWheelsByTier();
+    
+            if (_config.DisableBombs)
+            {
+                wheels = StripBombsFromWheels(wheels);
+                Debug.LogWarning("[GameInstaller] DisableBombs enabled — all bomb slices replaced. TURN OFF before shipping.");
+            }
 
             _session = new GameSession(
                 spinResolver: new SpinResolver(),
@@ -230,6 +236,45 @@ namespace Game.Core.Boot
             }
         }
 
+        #endregion
+        
+        #region Debugging
+        
+        private static IReadOnlyDictionary<WheelTier, Wheel> StripBombsFromWheels(
+            IReadOnlyDictionary<WheelTier, Wheel> originals)
+        {
+            Dictionary<WheelTier, Wheel> result = new Dictionary<WheelTier, Wheel>();
+            foreach (var pair in originals)
+            {
+                result[pair.Key] = StripBombs(pair.Value);
+            }
+            return result;
+        }
+
+        private static Wheel StripBombs(Wheel wheel)
+        {
+            List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
+    
+            // Find the first non-bomb slice to use as the replacement.
+            SliceData replacement = null;
+            foreach (SliceData s in wheel.Slices)
+            {
+                if (!s.IsBomb) { replacement = s; break; }
+            }
+    
+            // If for some reason every slice is a bomb (shouldn't happen), bail.
+            if (replacement == null)
+            {
+                Debug.LogError($"[GameInstaller] Wheel {wheel.Tier} has no non-bomb slice to use as replacement. Bombs not stripped.");
+                return wheel;
+            }
+    
+            foreach (SliceData s in wheel.Slices)
+            {
+                slices.Add(s.IsBomb ? replacement : s);
+            }
+            return new Wheel(wheel.Tier, slices);
+        }
         #endregion
     }
 }

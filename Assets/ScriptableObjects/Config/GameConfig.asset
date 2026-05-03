@@ -23,3 +23,6 @@ MonoBehaviour:
   _cardFlipDuration: 0.2
   _cardHoldDuration: 1
   _cardExitDuration: 0.15
+  _disableBombs: 1
+  _zoneSlideDuration: 0.5
+  _maxZones: 0

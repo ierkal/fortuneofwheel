@@ -27,6 +27,11 @@ namespace Game.Data.Configs
         [SerializeField, Range(0.1f, 5f)]  private float _cardHoldDuration = 1.0f;
         [SerializeField, Range(0.05f, 2f)] private float _cardExitDuration = 0.3f;
         
+        [Header("Debug")]
+        [SerializeField, Tooltip("Testing only: replaces all bomb slices with the slice immediately after them so spins always reward.")]
+        private bool _disableBombs = false;
+
+        public bool DisableBombs => _disableBombs;
         public float CardFlipDuration => _cardFlipDuration;
         public float CardHoldDuration => _cardHoldDuration;
         public float CardExitDuration => _cardExitDuration;
@@ -40,5 +45,12 @@ namespace Game.Data.Configs
 
         public float SpinDuration => _spinDuration;
         public float HeartbeatTransitionDuration => _heartbeatTransitionDuration;
+        
+        [Header("Zone strip animation")]
+        [SerializeField, Range(0.1f, 2f)] private float _zoneSlideDuration = 0.5f;
+        [SerializeField, Min(0)] private int _maxZones = 0;   // 0 = infinite
+
+        public float ZoneSlideDuration => _zoneSlideDuration;
+        public int MaxZones => _maxZones;
     }
 }
