@@ -45,7 +45,8 @@ namespace Game.Core.Boot
         private IEventBus _bus;
         private GameSession _session;
         private GameStateMachine _machine;
-
+        private bool _stripSlideArrived;
+        private bool _wheelSwapArrived;
         #endregion
 
         #region Unity lifecycle
@@ -57,6 +58,11 @@ namespace Game.Core.Boot
             _busProvider.Initialize(_bus);
             BuildStateMachine();
             ForwardSessionEventsToBus();
+            
+            _bus.Subscribe<ZoneStripSlideCompletedEvent>(OnStripSlideCompleted);
+            _bus.Subscribe<WheelSwapCompletedEvent>(OnWheelSwapCompleted);
+            _bus.Subscribe<ZoneChangedEvent>(OnZoneChangedResetGate);
+            
             WireButtons();
             HookStateChanges();
 
@@ -94,7 +100,7 @@ namespace Game.Core.Boot
                 wheels = StripBombsFromWheels(wheels);
                 Debug.LogWarning("[GameInstaller] DisableBombs enabled — all bomb slices replaced. TURN OFF before shipping.");
             }
-
+          
             _session = new GameSession(
                 spinResolver: new SpinResolver(),
                 rewardScaler: new RewardScaler(),
@@ -106,6 +112,12 @@ namespace Game.Core.Boot
                 goldRewardId: _config.GoldRewardId,
                 cashRewardId: _config.CashRewardId,
                 reviveCostGold: _config.ReviveCostGold);
+            
+            if (_config.StartingGold > 0)
+            {
+                _session.ApplyReward(new Reward(_config.GoldRewardId, _config.StartingGold));
+                Debug.LogWarning($"[GameInstaller] StartingGold={_config.StartingGold} applied. TURN OFF before shipping.");
+            }
         }
 
         private void BuildStateMachine()
@@ -184,7 +196,34 @@ namespace Game.Core.Boot
             UpdatePanelVisibility(state);
             UpdateDeathScreenCurrency(state);
         }
+        private void OnZoneChangedResetGate(ZoneChangedEvent _)
+        {
+            // New zone change cycle — reset the gate flags.
+            _stripSlideArrived = false;
+            _wheelSwapArrived = false;
+        }
 
+        private void OnStripSlideCompleted(ZoneStripSlideCompletedEvent _)
+        {
+            _stripSlideArrived = true;
+            TryAdvanceFSM();
+        }
+
+        private void OnWheelSwapCompleted(WheelSwapCompletedEvent _)
+        {
+            _wheelSwapArrived = true;
+            TryAdvanceFSM();
+        }
+
+        private void TryAdvanceFSM()
+        {
+            if (_stripSlideArrived && _wheelSwapArrived)
+            {
+                _stripSlideArrived = false;
+                _wheelSwapArrived = false;
+                _bus.Publish(new ZoneTransitionAnimationCompletedEvent());
+            }
+        }
         private void UpdateDeathScreenCurrency(IGameState state)
         {
             if (state is not BombHitState) return;

@@ -28,9 +28,17 @@ namespace Game.Data.Configs
         [SerializeField, Range(0.1f, 5f)]  private float _cardHoldDuration = 1.0f;
         [SerializeField, Range(0.05f, 2f)] private float _cardExitDuration = 0.3f;
         
+        [Header("Wheel swap (tier change heartbeat)")]
+        [SerializeField, Range(0.1f, 1.5f)] private float _wheelSwapDuration = 0.6f;
+
+        public float WheelSwapDuration => _wheelSwapDuration;
         [Header("Debug")]
         [SerializeField, Tooltip("Testing only: replaces all bomb slices with the slice immediately after them so spins always reward.")]
         private bool _disableBombs = false;
+        [SerializeField, Min(0), Tooltip("Testing only: starting gold given to the player at boot. 0 = none.")]
+        private int _startingGold = 0;
+
+        public int StartingGold => _startingGold;
 
         public bool DisableBombs => _disableBombs;
         public float CardFlipDuration => _cardFlipDuration;
