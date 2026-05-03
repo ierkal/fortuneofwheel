@@ -1348,6 +1348,14 @@ PrefabInstance:
       propertyPath: m_ConstrainProportionsScale
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5450575214839594212, guid: 17bd6926023c99f41836358a3b378a93, type: 3}
+      propertyPath: _busProvider
+      value: 
+      objectReference: {fileID: 2068326774}
+    - target: {fileID: 5450575214839594212, guid: 17bd6926023c99f41836358a3b378a93, type: 3}
+      propertyPath: _isBombDisplay
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5485634451025268284, guid: 17bd6926023c99f41836358a3b378a93, type: 3}
       propertyPath: m_IsActive
       value: 0

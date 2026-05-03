@@ -52,6 +52,7 @@ namespace Game.Presentation.Views
             _subs = new SubscriptionScope(_busProvider.Bus);
             _subs.Subscribe<ZoneChangedEvent>(OnZoneChanged);
             _subs.Subscribe<RevivedEvent>(OnRevived);
+            _subs.Subscribe<SessionResetEvent>(OnSessionReset);
         }
 
         private void OnDisable()
@@ -199,6 +200,19 @@ namespace Game.Presentation.Views
                 {
                     _busProvider.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
                 });
+        }
+        private void OnSessionReset(SessionResetEvent _)
+        {
+            foreach (var pair in _elementsByZone)
+            {
+                Return(pair.Value);
+            }
+            _elementsByZone.Clear();
+            _revivedZones.Clear();
+            _currentZoneNumber = 1;
+
+            BuildInitialWindow();
+            CenterStripAtZone(1);
         }
     }
 }

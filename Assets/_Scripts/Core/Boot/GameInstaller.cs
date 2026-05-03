@@ -132,6 +132,7 @@ namespace Game.Core.Boot
             _session.Revived          += e => _bus.Publish(e);
             _session.Left             += e => _bus.Publish(e);
             _session.GameOver         += e => _bus.Publish(e);
+            _session.SessionReset    += e => _bus.Publish(e);
         }
 
         #endregion
@@ -179,12 +180,6 @@ namespace Game.Core.Boot
 
         private void OnStateChanged(IGameState state)
         {
-            Debug.Log(
-                $"[State] {state.GetType().Name} | " +
-                $"Zone {_session.CurrentZone} ({_session.CurrentTier}) | " +
-                $"Gold {_session.Gold} | Cash {_session.Cash} | " +
-                $"Inventory items: {_session.Inventory.Entries.Count}");
-
             UpdateButtonInteractability(state);
             UpdatePanelVisibility(state);
             UpdateDeathScreenCurrency(state);
