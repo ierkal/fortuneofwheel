@@ -37,6 +37,10 @@ namespace Game.Data.Configs
         private bool _disableBombs = false;
         [SerializeField, Min(0), Tooltip("Testing only: starting gold given to the player at boot. 0 = none.")]
         private int _startingGold = 0;
+        [SerializeField, Min(1), Tooltip("Testing only: starting zone. 1 = normal start.")]
+        private int _startingZone = 1;
+
+        public int StartingZone => _startingZone;
 
         public int StartingGold => _startingGold;
 
