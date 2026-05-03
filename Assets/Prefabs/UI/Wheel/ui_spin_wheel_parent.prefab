@@ -169,6 +169,7 @@ RectTransform:
   m_Children:
   - {fileID: 4066924512689680715}
   - {fileID: 6953020537465699732}
+  - {fileID: 502441369233263527}
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1095,3 +1096,132 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 3705551345112328549, guid: d66f7b01c3a86b946960472ad67d3520, type: 3}
   m_PrefabInstance: {fileID: 5986079984845280497}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &8900359961805096321
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    m_TransformParent: {fileID: 2972101558494937367}
+    m_Modifications:
+    - target: {fileID: 2246175204884136975, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: b9143a8294cce6c45b7b98955558c7e3, type: 3}
+    - target: {fileID: 5241433886693297259, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_Name
+      value: ui_wheel_indicator
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_RootOrder
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 72
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 72
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -37.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+--- !u!224 &502441369233263527 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+  m_PrefabInstance: {fileID: 8900359961805096321}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &3691049965243337194 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5241433886693297259, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+  m_PrefabInstance: {fileID: 8900359961805096321}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3115099398001343208
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3691049965243337194}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd73ab6d67e54fd0b4805972591fe175, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _wheelRoot: {fileID: 4066924512689680715}
+  _indicatorRect: {fileID: 502441369233263527}
+  _maxTickAngle: 12
+  _tickOutDuration: 0.05
+  _tickReturnDuration: 0.12
+  _maxIntensitySpeed: 300
