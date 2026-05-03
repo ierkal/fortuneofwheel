@@ -37,7 +37,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 388.2, y: 104}
+  m_SizeDelta: {x: 388.2, y: 84}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &3414721846558527771
 MonoBehaviour:
@@ -102,11 +102,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 118
+      value: 90.5228
       objectReference: {fileID: 0}
     - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 110.5
+      value: 84.769
       objectReference: {fileID: 0}
     - target: {fileID: 9042500148438797862, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
       propertyPath: m_LocalPosition.x

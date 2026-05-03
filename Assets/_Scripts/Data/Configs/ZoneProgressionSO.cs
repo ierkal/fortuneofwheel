@@ -21,6 +21,41 @@ namespace Game.Data.Configs
         public WheelConfigSO SilverWheel => _silverWheel;
         public WheelConfigSO GoldWheel => _goldWheel;
 
+        [Header("Tier colors (zone strip)")]
+        [SerializeField] private TierColors _bronzeColors = new TierColors
+        {
+            Background = new Color(1f, 1f, 1f, 1f),
+            Text = new Color(0f, 0f, 0f, 1f)
+        };
+        [SerializeField] private TierColors _silverColors = new TierColors
+        {
+            Background = new Color(0x2B / 255f, 0xFF / 255f, 0x0D / 255f, 1f),
+            Text = new Color(0x16 / 255f, 0x7E / 255f, 0x00 / 255f, 1f)
+        };
+        [SerializeField] private TierColors _goldColors = new TierColors
+        {
+            Background = new Color(0xFF / 255f, 0xA2 / 255f, 0x23 / 255f, 1f),
+            Text = new Color(0xFF / 255f, 0xCF / 255f, 0x00 / 255f, 1f)
+        };
+
+        public TierColors GetColorsForTier(WheelTier tier)
+        {
+            switch (tier)
+            {
+                case WheelTier.Silver: return _silverColors;
+                case WheelTier.Gold:   return _goldColors;
+                default:               return _bronzeColors;
+            }
+        }
+
+        [System.Serializable]
+        public struct TierColors
+        {
+            public Color Background;
+            public Color Text;
+        }
+        
+        
         public IReadOnlyDictionary<WheelTier, Wheel> BuildWheelsByTier()
         {
             ValidateReferences();
