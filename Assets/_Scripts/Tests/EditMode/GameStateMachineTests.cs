@@ -65,14 +65,18 @@ namespace Game.Tests.EditMode
 
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
-            Assert.IsInstanceOf<RevealingState>(machine.Current,
-                "RevealingState now waits for RevealAnimationCompletedEvent.");
+            Assert.IsInstanceOf<RevealingState>(machine.Current);
             Assert.AreEqual(typeof(RevealingState), visited[1]);
 
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
 
+            Assert.IsInstanceOf<ZoneTransitionState>(machine.Current,
+                "ZoneTransitionState now waits for ZoneTransitionAnimationCompletedEvent.");
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
-            Assert.AreEqual(typeof(IdleState),           visited[3]);
+
+            machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
+
+            Assert.AreEqual(typeof(IdleState), visited[3]);
             Assert.AreEqual(initialZone + 1, machine.Context.Session.CurrentZone);
         }
 // ---------- RevealingState wait semantics ----------
@@ -384,6 +388,7 @@ namespace Game.Tests.EditMode
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+            machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent()); // ← new
 
             Assert.AreEqual(4, visited.Count);
             Assert.AreEqual(typeof(SpinningState),       visited[0]);
@@ -391,7 +396,58 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(typeof(ZoneTransitionState), visited[2]);
             Assert.AreEqual(typeof(IdleState),           visited[3]);
         }
-        
+        // ---------- ZoneTransitionState wait semantics ----------
+
+        [Test]
+        public void ZoneTransitionState_BeforeAnimationEvent_StaysInZoneTransitionState()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+            // Now in ZoneTransitionState, do NOT publish ZoneTransitionAnimationCompletedEvent.
+
+            Assert.IsInstanceOf<ZoneTransitionState>(machine.Current);
+        }
+
+        [Test]
+        public void ZoneTransitionState_AdvancesZoneOnEnterNotOnAnimationComplete()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+            int initialZone = machine.Context.Session.CurrentZone;
+
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+            // Now in ZoneTransitionState. Zone should ALREADY be advanced
+            // (we advance on Enter, not on animation completion).
+
+            Assert.AreEqual(initialZone + 1, machine.Context.Session.CurrentZone,
+                "Zone must advance when entering ZoneTransitionState, not when the animation completes.");
+        }
+
+        [Test]
+        public void ZoneTransitionState_AfterExit_LateAnimationEventIsIgnored()
+        {
+            GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.ChangeState<IdleState>();
+
+            machine.RequestSpin();
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
+            machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
+            // Now in ZoneTransitionState. Force exit by publishing the event.
+            machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
+            // Now in IdleState.
+
+            Type currentBefore = machine.Current.GetType();
+            machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
+
+            Assert.AreEqual(currentBefore, machine.Current.GetType(),
+                "Late ZoneTransitionAnimationCompletedEvent must not affect FSM after ZoneTransitionState exits.");
+        }
         private sealed class SeededRandomProvider : IRandomProvider
         {
             private readonly Random _random;
