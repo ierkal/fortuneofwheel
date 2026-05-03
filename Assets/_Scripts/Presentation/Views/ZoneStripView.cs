@@ -96,6 +96,8 @@ namespace Game.Presentation.Views
 
             ZoneElementView element = Borrow();
             WheelTier tier = _tierResolver.Resolve(zoneNumber, _revivedZones);
+            
+
             ZoneProgressionSO.TierColors colors = _zoneProgression.GetColorsForTier(tier);
 
             element.Configure(zoneNumber, tier, colors, isCurrent: (zoneNumber == _currentZoneNumber));
@@ -198,7 +200,7 @@ namespace Game.Presentation.Views
                 .SetEase(Ease.OutCubic)
                 .OnComplete(() =>
                 {
-                    _busProvider.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
+                    _busProvider.Bus.Publish(new ZoneStripSlideCompletedEvent());   
                 });
         }
         private void OnSessionReset(SessionResetEvent _)
