@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 759868551c844d6f9e1e4796ea87639e, type: 3}
+  m_Name: AudioCatalog
+  m_EditorClassIdentifier: 
+  _entries:
+  - Event: 0
+    Clip: {fileID: 8300000, guid: 71182d0474cd88f459a37fe97fa71afb, type: 3}
+    Volume: 0.3
+  - Event: 1
+    Clip: {fileID: 8300000, guid: 51e5deb8333a1b0469d78c2669800364, type: 3}
+    Volume: 0.3
+  - Event: 3
+    Clip: {fileID: 8300000, guid: f70e866ef37b87a428ed6a77bbc34675, type: 3}
+    Volume: 0.3
+  - Event: 4
+    Clip: {fileID: 8300000, guid: f70e866ef37b87a428ed6a77bbc34675, type: 3}
+    Volume: 0.3
+  - Event: 2
+    Clip: {fileID: 8300000, guid: 06c93d10fd7bf4a4bb902d0b9bc0de40, type: 3}
+    Volume: 0.3
