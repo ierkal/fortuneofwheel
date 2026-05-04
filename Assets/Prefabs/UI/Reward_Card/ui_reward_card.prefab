@@ -37,7 +37,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 512, y: 1024}
+  m_SizeDelta: {x: 387.8788, y: 775.7576}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &5450575214839594212
 MonoBehaviour:
@@ -60,6 +60,8 @@ MonoBehaviour:
   _iconImage: {fileID: 6614924062424878457}
   _amountText: {fileID: 4824515175009898790}
   _titleText: {fileID: 4824515175875191709}
+  _isBombDisplay: 0
+  _isBonusDisplay: 0
 --- !u!1001 &332618903965593892
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -265,7 +267,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5073777616849362038, guid: b9a0c985b1aa9ea409b9bf12f8dd6a95, type: 3}
       propertyPath: m_fontSize
-      value: 55.4
+      value: 42.83
       objectReference: {fileID: 0}
     - target: {fileID: 5073777616849362038, guid: b9a0c985b1aa9ea409b9bf12f8dd6a95, type: 3}
       propertyPath: m_fontStyle
@@ -273,7 +275,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5073777616849362038, guid: b9a0c985b1aa9ea409b9bf12f8dd6a95, type: 3}
       propertyPath: m_fontSizeBase
-      value: 55.4
+      value: 42.83
       objectReference: {fileID: 0}
     - target: {fileID: 5073777616849362038, guid: b9a0c985b1aa9ea409b9bf12f8dd6a95, type: 3}
       propertyPath: m_VerticalAlignment
