@@ -98,6 +98,89 @@ namespace Game.Core.Boot
             UnwireButtons();
         }
 
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (Application.isPlaying) return;
+            UnityEditor.EditorApplication.delayCall += AutoWireRefs;
+        }
+
+        private void AutoWireRefs()
+        {
+            if (this == null) return;
+
+            bool changed = false;
+            changed |= TryBind(ref _reviveButton,     "ui_button_revive");
+            changed |= TryBind(ref _leaveButton,      "ui_leave_button");
+            changed |= TryBind(ref _giveUpButton,     "ui_button_giveup");
+            changed |= TryBind(ref _restartButton,    "ui_restart_button");
+            changed |= TryBind(ref _deathScreenGold,  "ui_currency_information_gold");
+            changed |= TryBind(ref _deathScreenCash,  "ui_currency_information_cash");
+            changed |= TryBind(ref _reviveCostText,   "ui_revive_gold_text_value");
+            changed |= TryBindGameObject(ref _deathScreenPanel, "death_screen_parent");
+
+            if (_spinButtons == null || _spinButtons.Length != 3 || _spinButtons[0] == null || _spinButtons[1] == null || _spinButtons[2] == null)
+            {
+                Button bronze = FindByName<Button>("ui_bronze_spin_button");
+                Button silver = FindByName<Button>("ui_silver_spin_button");
+                Button gold   = FindByName<Button>("ui_gold_spin_button");
+                if (bronze != null && silver != null && gold != null)
+                {
+                    _spinButtons = new[] { bronze, silver, gold };
+                    changed = true;
+                }
+            }
+
+            if (changed) UnityEditor.EditorUtility.SetDirty(this);
+        }
+
+        private bool TryBind<T>(ref T field, string goName) where T : Component
+        {
+            if (field != null) return false;
+            T found = FindByName<T>(goName);
+            if (found == null) return false;
+            field = found;
+            return true;
+        }
+
+        private bool TryBindGameObject(ref GameObject field, string goName)
+        {
+            if (field != null) return false;
+            GameObject found = FindGameObjectByName(goName);
+            if (found == null) return false;
+            field = found;
+            return true;
+        }
+
+        private static T FindByName<T>(string goName) where T : Component
+        {
+            T[] all = Resources.FindObjectsOfTypeAll<T>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                T c = all[i];
+                if (c.gameObject.name != goName) continue;
+                if (!c.gameObject.scene.IsValid()) continue;
+                if (UnityEditor.EditorUtility.IsPersistent(c.gameObject)) continue;
+                return c;
+            }
+            return null;
+        }
+
+        private static GameObject FindGameObjectByName(string goName)
+        {
+            GameObject[] all = Resources.FindObjectsOfTypeAll<GameObject>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                GameObject go = all[i];
+                if (go.name != goName) continue;
+                if (!go.scene.IsValid()) continue;
+                if (UnityEditor.EditorUtility.IsPersistent(go)) continue;
+                return go;
+            }
+            return null;
+        }
+#endif
+
         #endregion
 
         #region Build
