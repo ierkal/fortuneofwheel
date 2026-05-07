@@ -99,5 +99,9 @@ PrefabInstance:
       propertyPath: m_Name
       value: ui_bronze_spin_button
       objectReference: {fileID: 0}
+    - target: {fileID: 6494740145756322658, guid: 585081a7334e9d8439bbcfc6dcb948e6, type: 3}
+      propertyPath: m_Maskable
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 585081a7334e9d8439bbcfc6dcb948e6, type: 3}

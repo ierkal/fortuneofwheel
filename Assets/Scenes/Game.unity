@@ -1113,6 +1113,10 @@ PrefabInstance:
       value: 0.103773594
       objectReference: {fileID: 0}
     - target: {fileID: 2246175204884136975, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
+      propertyPath: m_Maskable
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2246175204884136975, guid: 367bb460be8c6134785647ae52be0c27, type: 3}
       propertyPath: m_PixelsPerUnitMultiplier
       value: 0.13
       objectReference: {fileID: 0}
@@ -1327,6 +1331,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1944209458081732279, guid: c9c4b487826577f4bb8c017912a268fc, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3597043980367585309, guid: c9c4b487826577f4bb8c017912a268fc, type: 3}
+      propertyPath: m_Maskable
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3836285603239910407, guid: c9c4b487826577f4bb8c017912a268fc, type: 3}
