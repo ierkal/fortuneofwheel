@@ -17,3 +17,12 @@ MonoBehaviour:
   _bronzeWheel: {fileID: 11400000, guid: cc38bfff148b5a047aabf0e9966378eb, type: 2}
   _silverWheel: {fileID: 11400000, guid: 870e40c291c13ec40907eb097385ba69, type: 2}
   _goldWheel: {fileID: 11400000, guid: e22c62db52e3e89418827c347cd95b8a, type: 2}
+  _bronzeColors:
+    Background: {r: 1, g: 1, b: 1, a: 1}
+    Text: {r: 0, g: 0, b: 0, a: 1}
+  _silverColors:
+    Background: {r: 0.09355995, g: 0.754717, b: 0, a: 1}
+    Text: {r: 0.17543864, g: 1, b: 0, a: 1}
+  _goldColors:
+    Background: {r: 0.8584906, g: 0.789929, b: 0, a: 1}
+    Text: {r: 1, g: 0.92719114, b: 0, a: 1}
