@@ -81,7 +81,11 @@ namespace Game.Presentation.Views
             if (_hasPending && _pendingRewardSO != null && _pendingRewardSO.Id == e.Id)
             {
                 _pendingNewTotal = e.NewTotal;
+                return;
             }
+
+            InventorySlotView slot = _inventoryView.GetOrCreateSlot(e.Id);
+            slot?.TickTo(e.NewTotal, _countTickDuration);
         }
 
         private void OnCardAnimationCompleted(CardAnimationCompletedEvent _)

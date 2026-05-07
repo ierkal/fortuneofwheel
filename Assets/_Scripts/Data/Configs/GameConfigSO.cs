@@ -19,6 +19,8 @@ namespace Game.Data.Configs
         [SerializeField] private string _bombRewardId = "bomb";
         
         [SerializeField, Min(0)] private int _reviveCostGold = 50;
+        [SerializeField, Min(1f), Tooltip("Revive cost is multiplied by this each successful revive. 1.0 = constant cost.")]
+        private float _reviveCostMultiplier = 1.2f;
         [Header("Animation")]
         [SerializeField, Min(0.1f)] private float _spinDuration = 2.5f;
         [SerializeField, Min(0.1f)] private float _heartbeatTransitionDuration = 0.45f;
@@ -56,6 +58,7 @@ namespace Game.Data.Configs
         public RewardId GoldRewardId => new RewardId(_goldRewardId);
         public RewardId CashRewardId => new RewardId(_cashRewardId);
         public int ReviveCostGold => _reviveCostGold;
+        public float ReviveCostMultiplier => _reviveCostMultiplier;
 
         public float SpinDuration => _spinDuration;
         public float HeartbeatTransitionDuration => _heartbeatTransitionDuration;

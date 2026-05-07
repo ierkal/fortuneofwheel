@@ -19,7 +19,9 @@ namespace Game.Domain
         private readonly IReadOnlyDictionary<WheelTier, Wheel> _wheelsByTier;
         private readonly RewardId _goldRewardId;
         private readonly RewardId _cashRewardId;
-        private readonly int _reviveCostGold;
+        private readonly int _baseReviveCostGold;
+        private readonly float _reviveCostMultiplier;
+        private int _currentReviveCost;
 
         #endregion
 
@@ -37,7 +39,7 @@ namespace Game.Domain
         public int RevivedZoneCount => _revivedZones.Count;
         public WheelTier CurrentTier => _zoneTierResolver.Resolve(CurrentZone, _revivedZones);
         public Wheel CurrentWheel => _wheelsByTier[CurrentTier];
-        public int ReviveCostGold => _reviveCostGold;
+        public int ReviveCostGold => _currentReviveCost;
 
         #endregion
 
@@ -66,7 +68,8 @@ namespace Game.Domain
             IReadOnlyDictionary<WheelTier, Wheel> wheelsByTier,
             RewardId goldRewardId,
             RewardId cashRewardId,
-            int reviveCostGold)
+            int reviveCostGold,
+            float reviveCostMultiplier = 1.0f)
         {
             _spinResolver = spinResolver ?? throw new ArgumentNullException(nameof(spinResolver));
             _rewardScaler = rewardScaler ?? throw new ArgumentNullException(nameof(rewardScaler));
@@ -90,9 +93,18 @@ namespace Game.Domain
                     "Revive cost cannot be negative.");
             }
 
+            if (reviveCostMultiplier < 1.0f)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(reviveCostMultiplier), reviveCostMultiplier,
+                    "Revive cost multiplier must be >= 1.0 so cost never decreases.");
+            }
+
             _goldRewardId = goldRewardId;
             _cashRewardId = cashRewardId;
-            _reviveCostGold = reviveCostGold;
+            _baseReviveCostGold = reviveCostGold;
+            _reviveCostMultiplier = reviveCostMultiplier;
+            _currentReviveCost = reviveCostGold;
         }
 
         #endregion
@@ -158,14 +170,18 @@ namespace Game.Domain
 
         public bool TryRevive()
         {
-            if (Gold < _reviveCostGold)
+            if (Gold < _currentReviveCost)
             {
                 return false;
             }
 
-            Gold -= _reviveCostGold;
+            int cost = _currentReviveCost;
+            Gold -= cost;
             _revivedZones.Add(CurrentZone);
-            Revived?.Invoke(new RevivedEvent(CurrentZone, _reviveCostGold, Gold));
+            Revived?.Invoke(new RevivedEvent(CurrentZone, cost, Gold));
+            InventoryChanged?.Invoke(new InventoryChangedEvent(_goldRewardId, -cost, Gold));
+
+            _currentReviveCost = (int)Math.Round(_currentReviveCost * _reviveCostMultiplier, MidpointRounding.AwayFromZero);
             return true;
         }
 
@@ -218,6 +234,7 @@ namespace Game.Domain
             Cash = 0;
             _inventory.Clear();
             _revivedZones.Clear();
+            _currentReviveCost = _baseReviveCostGold;
         }
 
         #endregion

@@ -274,6 +274,72 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
+        public void TryRevive_FiresInventoryChangedForGoldDeduction()
+        {
+            GameSession session = MakeSession(reviveCost: 50);
+            session.ApplyReward(new Reward(GoldId, 80));
+
+            InventoryChangedEvent? seen = null;
+            session.InventoryChanged += e => seen = e;
+
+            session.TryRevive();
+
+            Assert.IsTrue(seen.HasValue);
+            Assert.AreEqual(GoldId, seen.Value.Id);
+            Assert.AreEqual(-50, seen.Value.Delta);
+            Assert.AreEqual(30, seen.Value.NewTotal);
+        }
+
+        [Test]
+        public void TryRevive_IncrementsCostByMultiplierEachUse()
+        {
+            GameSession session = MakeSession(reviveCost: 50, reviveCostMultiplier: 1.2f);
+            session.ApplyReward(new Reward(GoldId, 1000));
+
+            Assert.AreEqual(50, session.ReviveCostGold);
+            Assert.IsTrue(session.TryRevive());
+            Assert.AreEqual(950, session.Gold);
+            Assert.AreEqual(60, session.ReviveCostGold);
+
+            Assert.IsTrue(session.TryRevive());
+            Assert.AreEqual(890, session.Gold);
+            Assert.AreEqual(72, session.ReviveCostGold);
+
+            Assert.IsTrue(session.TryRevive());
+            Assert.AreEqual(818, session.Gold);
+            Assert.AreEqual(86, session.ReviveCostGold);
+        }
+
+        [Test]
+        public void TryRevive_FailedAttempt_DoesNotIncrementCost()
+        {
+            GameSession session = MakeSession(reviveCost: 50, reviveCostMultiplier: 1.2f);
+            session.ApplyReward(new Reward(GoldId, 30));
+
+            Assert.IsFalse(session.TryRevive());
+            Assert.AreEqual(50, session.ReviveCostGold);
+        }
+
+        [Test]
+        public void ResetForRestart_ResetsReviveCostToBase()
+        {
+            GameSession session = MakeSession(reviveCost: 50, reviveCostMultiplier: 1.2f);
+            session.ApplyReward(new Reward(GoldId, 200));
+            session.TryRevive();
+            Assert.AreEqual(60, session.ReviveCostGold);
+
+            session.ResetForRestart();
+
+            Assert.AreEqual(50, session.ReviveCostGold);
+        }
+
+        [Test]
+        public void Constructor_WithMultiplierBelowOne_ThrowsArgumentOutOfRangeException()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => MakeSession(reviveCostMultiplier: 0.9f));
+        }
+
+        [Test]
         public void Leave_FiresLeftThenGameOverWithLeaveReason()
         {
             GameSession session = MakeSession();
@@ -442,7 +508,8 @@ namespace Game.Tests.EditMode
             Wheel bronzeWheel = null,
             Wheel silverWheel = null,
             Wheel goldWheel = null,
-            int reviveCost = 50)
+            int reviveCost = 50,
+            float reviveCostMultiplier = 1.0f)
         {
             Dictionary<WheelTier, Wheel> wheels = new Dictionary<WheelTier, Wheel>
             {
@@ -458,7 +525,8 @@ namespace Game.Tests.EditMode
                 wheelsByTier: wheels,
                 goldRewardId: GoldId,
                 cashRewardId: CashId,
-                reviveCostGold: reviveCost);
+                reviveCostGold: reviveCost,
+                reviveCostMultiplier: reviveCostMultiplier);
         }
 
         private static Wheel MakeUniformWheel(WheelTier tier)

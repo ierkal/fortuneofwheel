@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.Core.Services;
@@ -38,6 +39,9 @@ namespace Game.Core.Boot
         [Header("Death Screen Currency Display")]
         [SerializeField] private CurrencyView _deathScreenGold;
         [SerializeField] private CurrencyView _deathScreenCash;
+
+        [Header("Revive Button")]
+        [SerializeField] private TMP_Text _reviveCostText;
         #endregion
 
         #region Private state
@@ -126,7 +130,8 @@ namespace Game.Core.Boot
                 wheelsByTier: wheels,
                 goldRewardId: _config.GoldRewardId,
                 cashRewardId: _config.CashRewardId,
-                reviveCostGold: _config.ReviveCostGold);
+                reviveCostGold: _config.ReviveCostGold,
+                reviveCostMultiplier: _config.ReviveCostMultiplier);
             
             if (_config.StartingGold > 0)
             {
@@ -269,9 +274,10 @@ namespace Game.Core.Boot
         private void UpdateDeathScreenCurrency(IGameState state)
         {
             if (state is not BombHitState) return;
-    
+
             if (_deathScreenGold != null) _deathScreenGold.SetCount(_session.Gold);
             if (_deathScreenCash != null) _deathScreenCash.SetCount(_session.Cash);
+            if (_reviveCostText != null) _reviveCostText.text = _session.ReviveCostGold.ToString();
         }
         private void UpdateButtonInteractability(IGameState state)
         {
@@ -294,7 +300,11 @@ namespace Game.Core.Boot
                 _leaveButton.interactable = canLeave;
             }
 
-            if (_reviveButton  != null) _reviveButton.interactable  = isBombHit;
+            if (_reviveButton != null)
+            {
+                bool canAffordRevive = _session.Gold >= _session.ReviveCostGold;
+                _reviveButton.interactable = isBombHit && canAffordRevive;
+            }
             if (_giveUpButton  != null) _giveUpButton.interactable  = isBombHit;
             if (_restartButton != null) _restartButton.interactable = isGameOver;
         }

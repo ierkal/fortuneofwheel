@@ -19,6 +19,7 @@ MonoBehaviour:
   _cashRewardId: cash
   _bombRewardId: bomb
   _reviveCostGold: 50
+  _reviveCostMultiplier: 1.2
   _spinDuration: 2.5
   _heartbeatTransitionDuration: 0.45
   _cardFlipDuration: 0.2
@@ -26,7 +27,7 @@ MonoBehaviour:
   _cardExitDuration: 0.15
   _wheelSwapDuration: 0.6
   _disableBombs: 0
-  _startingGold: 100
+  _startingGold: 0
   _startingZone: 1
   _zoneSlideDuration: 0.5
   _maxZones: 0
