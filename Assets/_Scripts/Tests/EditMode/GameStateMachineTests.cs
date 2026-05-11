@@ -13,7 +13,6 @@ namespace Game.Tests.EditMode
     public class GameStateMachineTests
     {
         private static readonly RewardId GoldId = new RewardId("gold");
-        private static readonly RewardId CashId = new RewardId("cash");
         private static readonly RewardId BombId = new RewardId("bomb");
         private static readonly RewardId Knife  = new RewardId("knife");
 
@@ -164,7 +163,7 @@ namespace Game.Tests.EditMode
             machine.RequestRevive();
 
             Assert.IsInstanceOf<IdleState>(machine.Current);
-            Assert.AreEqual(50, machine.Context.Session.Gold);
+            Assert.AreEqual(50, machine.Context.Session.Inventory.GetCount(GoldId));
             Assert.IsTrue(machine.Context.Session.IsZoneRevived(machine.Context.Session.CurrentZone));
         }
 
@@ -367,9 +366,7 @@ namespace Game.Tests.EditMode
                 zoneTierResolver: new ZoneTierResolver(5, 30),
                 random: new SeededRandomProvider(0),
                 wheelsByTier: wheels,
-                goldRewardId: GoldId,
-                cashRewardId: CashId,
-                reviveCostGold: reviveCost);
+                reviveCost: new[] { new Reward(GoldId, reviveCost) });
 
             EventBus bus = new EventBus();
             StateContext context = new StateContext(session, bus);

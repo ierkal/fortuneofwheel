@@ -11,14 +11,14 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 88fa1a233504ed144bf6ff519547efd7, type: 3}
   m_Name: GameConfig
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   _targetFrameRate: 60
   _vSyncCount: 0
   _saveFileName: save.json
-  _goldRewardId: gold
-  _cashRewardId: cash
-  _bombRewardId: bomb
-  _reviveCostGold: 50
+  _bombReward: {fileID: 11400000, guid: be0ef2c5db9e3154b9e9401f94366834, type: 2}
+  _reviveCost:
+  - _reward: {fileID: 11400000, guid: 7f18f2d364fb95342bcc31934e5ed4f3, type: 2}
+    _amount: 50
   _reviveCostMultiplier: 1.2
   _spinDuration: 2.5
   _heartbeatTransitionDuration: 0.45
@@ -27,7 +27,7 @@ MonoBehaviour:
   _cardExitDuration: 0.15
   _wheelSwapDuration: 0.6
   _disableBombs: 0
-  _startingGold: 0
+  _startingRewards: []
   _startingZone: 1
   _zoneSlideDuration: 0.5
   _maxZones: 0

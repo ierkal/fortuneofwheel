@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Game.Domain;
@@ -18,6 +18,16 @@ namespace Game.Tests.EditMode
         private static readonly RewardId CashId  = new RewardId("cash");
         private static readonly RewardId BombId  = new RewardId("bomb");
 
+        private static int GoldCostOf(GameSession session)
+        {
+            IReadOnlyList<Reward> cost = session.ReviveCost;
+            for (int i = 0; i < cost.Count; i++)
+            {
+                if (cost[i].Id == GoldId) return cost[i].Amount;
+            }
+            return 0;
+        }
+
 
         [Test]
         public void NewSession_StartsAtZone1WithZeroCurrencyAndEmptyInventory()
@@ -25,8 +35,8 @@ namespace Game.Tests.EditMode
             GameSession session = MakeSession();
 
             Assert.AreEqual(1, session.CurrentZone);
-            Assert.AreEqual(0, session.Gold);
-            Assert.AreEqual(0, session.Cash);
+            Assert.AreEqual(0, session.Inventory.GetCount(GoldId));
+            Assert.AreEqual(0, session.Inventory.GetCount(CashId));
             Assert.AreEqual(0, session.Inventory.Entries.Count);
             Assert.AreEqual(0, session.RevivedZoneCount);
         }
@@ -106,7 +116,7 @@ namespace Game.Tests.EditMode
                 weightedIndex: 0,
                 slice: NewSlice(Grenade, baseAmount: 2, growth: 3));
             GameSession session = MakeSession(bronzeWheel: wheel);
-            AdvanceTo(session, zone: 5); 
+            AdvanceTo(session, zone: 5);
 
             session = MakeSession(bronzeWheel: wheel, silverWheel: wheel, goldWheel: wheel);
             AdvanceTo(session, zone: 5);
@@ -135,7 +145,7 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void ApplyReward_WithGoldId_IncreasesGoldNotInventory()
+        public void ApplyReward_WithGoldId_IncreasesInventoryGoldCount()
         {
             GameSession session = MakeSession();
             InventoryChangedEvent? seen = null;
@@ -143,21 +153,19 @@ namespace Game.Tests.EditMode
 
             session.ApplyReward(new Reward(GoldId, 50));
 
-            Assert.AreEqual(50, session.Gold);
-            Assert.AreEqual(0, session.Inventory.Entries.Count);
+            Assert.AreEqual(50, session.Inventory.GetCount(GoldId));
             Assert.IsTrue(seen.HasValue);
             Assert.AreEqual(GoldId, seen.Value.Id);
             Assert.AreEqual(50, seen.Value.NewTotal);
         }
 
         [Test]
-        public void ApplyReward_WithCashId_IncreasesCashNotInventory()
+        public void ApplyReward_WithCashId_IncreasesInventoryCashCount()
         {
             GameSession session = MakeSession();
             session.ApplyReward(new Reward(CashId, 200));
 
-            Assert.AreEqual(200, session.Cash);
-            Assert.AreEqual(0, session.Inventory.Entries.Count);
+            Assert.AreEqual(200, session.Inventory.GetCount(CashId));
         }
 
         [Test]
@@ -166,7 +174,7 @@ namespace Game.Tests.EditMode
             GameSession session = MakeSession();
             session.ApplyReward(new Reward(GoldId, 30));
             session.ApplyReward(new Reward(GoldId, 70));
-            Assert.AreEqual(100, session.Gold);
+            Assert.AreEqual(100, session.Inventory.GetCount(GoldId));
         }
 
 
@@ -194,7 +202,7 @@ namespace Game.Tests.EditMode
             session.ApplyBomb();
 
             Assert.AreEqual(3, session.CurrentZone);
-            Assert.AreEqual(100, session.Gold);
+            Assert.AreEqual(100, session.Inventory.GetCount(GoldId));
         }
 
         [Test]
@@ -228,7 +236,7 @@ namespace Game.Tests.EditMode
         [Test]
         public void TryRevive_WithEnoughGold_DeductsGoldAndMarksZoneAndFiresEvent()
         {
-            GameSession session = MakeSession(reviveCost: 50);
+            GameSession session = MakeSession(reviveCost: GoldCost(50));
             session.ApplyReward(new Reward(GoldId, 80));
             AdvanceTo(session, zone: 7);
             RevivedEvent? seen = null;
@@ -237,18 +245,19 @@ namespace Game.Tests.EditMode
             bool revived = session.TryRevive();
 
             Assert.IsTrue(revived);
-            Assert.AreEqual(30, session.Gold);
+            Assert.AreEqual(30, session.Inventory.GetCount(GoldId));
             Assert.IsTrue(session.IsZoneRevived(7));
             Assert.IsTrue(seen.HasValue);
-            Assert.AreEqual(50, seen.Value.GoldSpent);
-            Assert.AreEqual(30, seen.Value.GoldRemaining);
+            Assert.AreEqual(1, seen.Value.Spent.Count);
+            Assert.AreEqual(GoldId, seen.Value.Spent[0].Id);
+            Assert.AreEqual(50, seen.Value.Spent[0].Amount);
         }
 
         [Test]
         public void TryRevive_WithoutEnoughGold_ReturnsFalseAndChangesNothing()
         {
-            GameSession session = MakeSession(reviveCost: 50);
-            session.ApplyReward(new Reward(GoldId, 30));  
+            GameSession session = MakeSession(reviveCost: GoldCost(50));
+            session.ApplyReward(new Reward(GoldId, 30));
             AdvanceTo(session, zone: 7);
             bool eventFired = false;
             session.Revived += _ => eventFired = true;
@@ -256,7 +265,7 @@ namespace Game.Tests.EditMode
             bool revived = session.TryRevive();
 
             Assert.IsFalse(revived);
-            Assert.AreEqual(30, session.Gold);
+            Assert.AreEqual(30, session.Inventory.GetCount(GoldId));
             Assert.IsFalse(session.IsZoneRevived(7));
             Assert.IsFalse(eventFired);
         }
@@ -264,7 +273,7 @@ namespace Game.Tests.EditMode
         [Test]
         public void TryRevive_MarksCurrentZoneAsSafe()
         {
-            GameSession session = MakeSession(reviveCost: 0);
+            GameSession session = MakeSession(reviveCost: new Reward[0]);
             AdvanceTo(session, zone: 7);
             Assert.AreEqual(WheelTier.Bronze, session.CurrentTier);
 
@@ -276,7 +285,7 @@ namespace Game.Tests.EditMode
         [Test]
         public void TryRevive_FiresInventoryChangedForGoldDeduction()
         {
-            GameSession session = MakeSession(reviveCost: 50);
+            GameSession session = MakeSession(reviveCost: GoldCost(50));
             session.ApplyReward(new Reward(GoldId, 80));
 
             InventoryChangedEvent? seen = null;
@@ -293,44 +302,44 @@ namespace Game.Tests.EditMode
         [Test]
         public void TryRevive_IncrementsCostByMultiplierEachUse()
         {
-            GameSession session = MakeSession(reviveCost: 50, reviveCostMultiplier: 1.2f);
+            GameSession session = MakeSession(reviveCost: GoldCost(50), reviveCostMultiplier: 1.2f);
             session.ApplyReward(new Reward(GoldId, 1000));
 
-            Assert.AreEqual(50, session.ReviveCostGold);
+            Assert.AreEqual(50, GoldCostOf(session));
             Assert.IsTrue(session.TryRevive());
-            Assert.AreEqual(950, session.Gold);
-            Assert.AreEqual(60, session.ReviveCostGold);
+            Assert.AreEqual(950, session.Inventory.GetCount(GoldId));
+            Assert.AreEqual(60, GoldCostOf(session));
 
             Assert.IsTrue(session.TryRevive());
-            Assert.AreEqual(890, session.Gold);
-            Assert.AreEqual(72, session.ReviveCostGold);
+            Assert.AreEqual(890, session.Inventory.GetCount(GoldId));
+            Assert.AreEqual(72, GoldCostOf(session));
 
             Assert.IsTrue(session.TryRevive());
-            Assert.AreEqual(818, session.Gold);
-            Assert.AreEqual(86, session.ReviveCostGold);
+            Assert.AreEqual(818, session.Inventory.GetCount(GoldId));
+            Assert.AreEqual(86, GoldCostOf(session));
         }
 
         [Test]
         public void TryRevive_FailedAttempt_DoesNotIncrementCost()
         {
-            GameSession session = MakeSession(reviveCost: 50, reviveCostMultiplier: 1.2f);
+            GameSession session = MakeSession(reviveCost: GoldCost(50), reviveCostMultiplier: 1.2f);
             session.ApplyReward(new Reward(GoldId, 30));
 
             Assert.IsFalse(session.TryRevive());
-            Assert.AreEqual(50, session.ReviveCostGold);
+            Assert.AreEqual(50, GoldCostOf(session));
         }
 
         [Test]
         public void ResetForRestart_ResetsReviveCostToBase()
         {
-            GameSession session = MakeSession(reviveCost: 50, reviveCostMultiplier: 1.2f);
+            GameSession session = MakeSession(reviveCost: GoldCost(50), reviveCostMultiplier: 1.2f);
             session.ApplyReward(new Reward(GoldId, 200));
             session.TryRevive();
-            Assert.AreEqual(60, session.ReviveCostGold);
+            Assert.AreEqual(60, GoldCostOf(session));
 
             session.ResetForRestart();
 
-            Assert.AreEqual(50, session.ReviveCostGold);
+            Assert.AreEqual(50, GoldCostOf(session));
         }
 
         [Test]
@@ -365,9 +374,8 @@ namespace Game.Tests.EditMode
 
             session.Leave();
 
-            // State remains until ResetForRestart is called.
             Assert.AreEqual(8, session.CurrentZone);
-            Assert.AreEqual(100, session.Gold);
+            Assert.AreEqual(100, session.Inventory.GetCount(GoldId));
             Assert.AreEqual(5, session.Inventory.GetCount(Grenade));
         }
 
@@ -387,8 +395,6 @@ namespace Game.Tests.EditMode
 
             Assert.IsTrue(captured.HasValue);
             Assert.AreEqual(12, captured.Value.ZoneReached);
-    
-            // Snapshot includes gold + cash + grenade
             Assert.AreEqual(3, captured.Value.Rewards.Count);
         }
 
@@ -416,7 +422,7 @@ namespace Game.Tests.EditMode
             session.ApplyReward(new Reward(Grenade, 5));
             session.ApplyReward(new Reward(GoldId, 100));
             AdvanceTo(session, zone: 8);
-            session.Leave(); // state preserved
+            session.Leave();
 
             bool sessionResetFired = false;
             session.SessionReset += _ => sessionResetFired = true;
@@ -424,7 +430,7 @@ namespace Game.Tests.EditMode
             session.ResetForRestart();
 
             Assert.AreEqual(1, session.CurrentZone);
-            Assert.AreEqual(0, session.Gold);
+            Assert.AreEqual(0, session.Inventory.GetCount(GoldId));
             Assert.AreEqual(0, session.Inventory.Entries.Count);
             Assert.IsTrue(sessionResetFired);
         }
@@ -432,7 +438,6 @@ namespace Game.Tests.EditMode
         [Test]
         public void GiveUp_StillResetsImmediatelyAndFiresSessionReset()
         {
-            // GiveUp behavior unchanged — sanity test.
             GameSession session = MakeSession();
             session.ApplyReward(new Reward(Knife, 3));
             AdvanceTo(session, zone: 5);
@@ -493,22 +498,22 @@ namespace Game.Tests.EditMode
                 new ZoneTierResolver(5, 30),
                 new SeededRandomProvider(0),
                 incomplete,
-                GoldId,
-                CashId,
-                reviveCostGold: 50));
+                GoldCost(50)));
         }
 
         [Test]
         public void Constructor_WithNegativeReviveCost_ThrowsArgumentOutOfRangeException()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => MakeSession(reviveCost: -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MakeSession(reviveCost: new[] { new Reward(GoldId, -1) }));
         }
+
+        private static Reward[] GoldCost(int amount) => new[] { new Reward(GoldId, amount) };
 
         private static GameSession MakeSession(
             Wheel bronzeWheel = null,
             Wheel silverWheel = null,
             Wheel goldWheel = null,
-            int reviveCost = 50,
+            Reward[] reviveCost = null,
             float reviveCostMultiplier = 1.0f)
         {
             Dictionary<WheelTier, Wheel> wheels = new Dictionary<WheelTier, Wheel>
@@ -523,9 +528,7 @@ namespace Game.Tests.EditMode
                 zoneTierResolver: new ZoneTierResolver(safeInterval: 5, superInterval: 30),
                 random: new SeededRandomProvider(seed: 1),
                 wheelsByTier: wheels,
-                goldRewardId: GoldId,
-                cashRewardId: CashId,
-                reviveCostGold: reviveCost,
+                reviveCost: reviveCost ?? GoldCost(50),
                 reviveCostMultiplier: reviveCostMultiplier);
         }
 
