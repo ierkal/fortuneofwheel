@@ -100,8 +100,8 @@ namespace Game.Core.States
 
         private bool IsLeaveAvailable()
         {
-            WheelTier tier = Context.Session.CurrentTier;
-            return tier == WheelTier.Silver || tier == WheelTier.Gold;
+            Wheel wheel = Context.Session.CurrentWheel;
+            return wheel != null && wheel.CanLeaveFrom;
         }
     }
 }

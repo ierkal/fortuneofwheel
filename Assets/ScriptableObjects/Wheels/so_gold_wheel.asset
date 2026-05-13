@@ -12,7 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50946bd914c9492e8d3b2bd7096cae9b, type: 3}
   m_Name: so_gold_wheel
   m_EditorClassIdentifier: 
-  _tier: 2
   _slices:
   - _reward: {fileID: 11400000, guid: 55c3985d2fbec8d448ecf0c9bd0edeb6, type: 2}
     _baseAmount: 1
@@ -54,3 +53,8 @@ MonoBehaviour:
     _growthPerZone: 0
     _weight: 1
     _isBomb: 0
+  _colors:
+    ActiveBackground: {r: 0.764151, g: 0.705754, b: 0, a: 1}
+    ActiveText: {r: 1, g: 0.889333, b: 0, a: 1}
+  _inactiveTextColor: {r: 1, g: 0.8901961, b: 0, a: 1}
+  _canLeaveFrom: 1

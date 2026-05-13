@@ -1,6 +1,4 @@
-﻿using System;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.Core.Services;
@@ -12,7 +10,6 @@ using Game.Domain.Rewards;
 using Game.Domain.Wheels;
 using Game.Domain.Zones;
 using Game.Presentation;
-using Game.Presentation.Views;
 
 namespace Game.Core.Boot
 {
@@ -24,9 +21,10 @@ namespace Game.Core.Boot
         [SerializeField] private GameConfigSO _config;
         [SerializeField] private ZoneProgressionSO _zoneProgression;
         [SerializeField] private EventBusProvider _busProvider;
-        
+        [SerializeField] private GameSessionProvider _sessionProvider;
+
         [Header("UI Buttons")]
-        [SerializeField] private Button[] _spinButtons;    
+        [SerializeField] private Button[] _spinButtons;
         [SerializeField] private Button _leaveButton;
         [SerializeField] private Button _reviveButton;
         [SerializeField] private Button _giveUpButton;
@@ -34,14 +32,6 @@ namespace Game.Core.Boot
 
         [Header("UI Panels (toggled by state)")]
         [SerializeField] private GameObject _deathScreenPanel;
-
-        
-        [Header("Death Screen Currency Display")]
-        [SerializeField] private CurrencyView _deathScreenGold;
-        [SerializeField] private CurrencyView _deathScreenCash;
-
-        [Header("Revive Button")]
-        [SerializeField] private TMP_Text _reviveCostText;
         #endregion
 
         #region Private state
@@ -60,15 +50,16 @@ namespace Game.Core.Boot
             ApplyBootConfig();
             BuildDomain();
             _busProvider.Initialize(_bus);
+            _sessionProvider.Initialize(_session);
             BuildStateMachine();
             ForwardSessionEventsToBus();
-            
+
             _bus.Subscribe<ZoneStripSlideCompletedEvent>(OnStripSlideCompleted);
             _bus.Subscribe<WheelSwapCompletedEvent>(OnWheelSwapCompleted);
             _bus.Subscribe<ZoneChangedEvent>(OnZoneChangedResetGate);
             _bus.Subscribe<BonusAnimationStartedEvent>(OnBonusAnimationStarted);
             _bus.Subscribe<BonusAnimationCompletedEvent>(OnBonusAnimationCompleted);
-            
+
             WireButtons();
             HookStateChanges();
 
@@ -114,22 +105,7 @@ namespace Game.Core.Boot
             changed |= TryBind(ref _leaveButton,      "ui_leave_button");
             changed |= TryBind(ref _giveUpButton,     "ui_button_giveup");
             changed |= TryBind(ref _restartButton,    "ui_restart_button");
-            changed |= TryBind(ref _deathScreenGold,  "ui_currency_information_gold");
-            changed |= TryBind(ref _deathScreenCash,  "ui_currency_information_cash");
-            changed |= TryBind(ref _reviveCostText,   "ui_revive_gold_text_value");
             changed |= TryBindGameObject(ref _deathScreenPanel, "death_screen_parent");
-
-            if (_spinButtons == null || _spinButtons.Length != 3 || _spinButtons[0] == null || _spinButtons[1] == null || _spinButtons[2] == null)
-            {
-                Button bronze = FindByName<Button>("ui_bronze_spin_button");
-                Button silver = FindByName<Button>("ui_silver_spin_button");
-                Button gold   = FindByName<Button>("ui_gold_spin_button");
-                if (bronze != null && silver != null && gold != null)
-                {
-                    _spinButtons = new[] { bronze, silver, gold };
-                    changed = true;
-                }
-            }
 
             if (changed) UnityEditor.EditorUtility.SetDirty(this);
         }
@@ -195,33 +171,31 @@ namespace Game.Core.Boot
         {
             _bus = new EventBus();
 
-            IReadOnlyDictionary<WheelTier, Wheel> wheels = _zoneProgression.BuildWheelsByTier();
-    
+            IReadOnlyList<TierEntry> overrides = _zoneProgression.BuildOverrideEntries();
+            Wheel defaultWheel = _zoneProgression.DefaultWheel;
+
             if (_config.DisableBombs)
             {
-                wheels = StripBombsFromWheels(wheels);
+                StripBombsFromEntries(overrides, defaultWheel);
                 Debug.LogWarning("[GameInstaller] DisableBombs enabled — all bomb slices replaced. TURN OFF before shipping.");
             }
-          
+
             _session = new GameSession(
                 spinResolver: new SpinResolver(),
                 rewardScaler: new RewardScaler(),
-                zoneTierResolver: new ZoneTierResolver(
-                    _zoneProgression.SafeInterval,
-                    _zoneProgression.SuperInterval),
+                zoneTierResolver: new ZoneTierResolver(overrides, defaultWheel),
                 random: new SystemRandomProvider(),
-                wheelsByTier: wheels,
-                goldRewardId: _config.GoldRewardId,
-                cashRewardId: _config.CashRewardId,
-                reviveCostGold: _config.ReviveCostGold,
+                reviveCost: _config.ReviveCost,
                 reviveCostMultiplier: _config.ReviveCostMultiplier);
-            
-            if (_config.StartingGold > 0)
-            {
-                _session.ApplyReward(new Reward(_config.GoldRewardId, _config.StartingGold));
-                Debug.LogWarning($"[GameInstaller] StartingGold={_config.StartingGold} applied. TURN OFF before shipping.");
-            }
 
+            IReadOnlyList<Reward> starting = _config.StartingRewards;
+            for (int i = 0; i < starting.Count; i++)
+            {
+                Reward r = starting[i];
+                if (r.Amount <= 0) continue;
+                _session.ApplyReward(r);
+                Debug.LogWarning($"[GameInstaller] Starting reward {r.Id.Value}={r.Amount} applied. TURN OFF before shipping.");
+            }
         }
 
         private void BuildStateMachine()
@@ -299,7 +273,6 @@ namespace Game.Core.Boot
         {
             UpdateButtonInteractability(state);
             UpdatePanelVisibility(state);
-            UpdateDeathScreenCurrency(state);
         }
         private void OnZoneChangedResetGate(ZoneChangedEvent _)
         {
@@ -354,14 +327,6 @@ namespace Game.Core.Boot
                 _bus.Publish(new ZoneTransitionAnimationCompletedEvent());
             }
         }
-        private void UpdateDeathScreenCurrency(IGameState state)
-        {
-            if (state is not BombHitState) return;
-
-            if (_deathScreenGold != null) _deathScreenGold.SetCount(_session.Gold);
-            if (_deathScreenCash != null) _deathScreenCash.SetCount(_session.Cash);
-            if (_reviveCostText != null) _reviveCostText.text = _session.ReviveCostGold.ToString();
-        }
         private void UpdateButtonInteractability(IGameState state)
         {
             bool isIdle = state is IdleState;
@@ -375,18 +340,17 @@ namespace Game.Core.Boot
                     if (btn != null) btn.interactable = isIdle && !_bonusInProgress;
                 }
             }
-    
+
             if (_leaveButton != null)
             {
-                WheelTier tier = _session.CurrentTier;
-                bool canLeave = isIdle && (tier == WheelTier.Silver || tier == WheelTier.Gold) && !_bonusInProgress;
+                Wheel wheel = _session.CurrentWheel;
+                bool canLeave = isIdle && wheel != null && wheel.CanLeaveFrom && !_bonusInProgress;
                 _leaveButton.interactable = canLeave;
             }
 
             if (_reviveButton != null)
             {
-                bool canAffordRevive = _session.Gold >= _session.ReviveCostGold;
-                _reviveButton.interactable = isBombHit && canAffordRevive;
+                _reviveButton.interactable = isBombHit && _session.CanRevive();
             }
             if (_giveUpButton  != null) _giveUpButton.interactable  = isBombHit;
             if (_restartButton != null) _restartButton.interactable = isGameOver;
@@ -401,43 +365,24 @@ namespace Game.Core.Boot
         }
 
         #endregion
-        
-        #region Debugging
-        
-        private static IReadOnlyDictionary<WheelTier, Wheel> StripBombsFromWheels(
-            IReadOnlyDictionary<WheelTier, Wheel> originals)
-        {
-            Dictionary<WheelTier, Wheel> result = new Dictionary<WheelTier, Wheel>();
-            foreach (var pair in originals)
-            {
-                result[pair.Key] = StripBombs(pair.Value);
-            }
-            return result;
-        }
 
-        private static Wheel StripBombs(Wheel wheel)
+        #region Debugging
+
+        private static void StripBombsFromEntries(IReadOnlyList<TierEntry> overrides, Wheel defaultWheel)
         {
-            List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
-    
-            // Find the first non-bomb slice to use as the replacement.
-            SliceData replacement = null;
-            foreach (SliceData s in wheel.Slices)
+            HashSet<Wheel> seen = new HashSet<Wheel>();
+            if (defaultWheel != null && seen.Add(defaultWheel))
             {
-                if (!s.IsBomb) { replacement = s; break; }
+                defaultWheel.StripBombs();
             }
-    
-            // If for some reason every slice is a bomb (shouldn't happen), bail.
-            if (replacement == null)
+            for (int i = 0; i < overrides.Count; i++)
             {
-                Debug.LogError($"[GameInstaller] Wheel {wheel.Tier} has no non-bomb slice to use as replacement. Bombs not stripped.");
-                return wheel;
+                Wheel wheel = overrides[i].Wheel;
+                if (seen.Add(wheel))
+                {
+                    wheel.StripBombs();
+                }
             }
-    
-            foreach (SliceData s in wheel.Slices)
-            {
-                slices.Add(s.IsBomb ? replacement : s);
-            }
-            return new Wheel(wheel.Tier, slices);
         }
         #endregion
     }

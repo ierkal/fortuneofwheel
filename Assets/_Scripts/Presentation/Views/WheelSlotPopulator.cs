@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using System.Collections.Generic;
+using UnityEngine;
 using Game.Data.Configs;
 using Game.Data.Rewards;
 using Game.Data.Wheels;
@@ -13,32 +14,12 @@ namespace Game.Presentation.Views
         [Header("Refs")]
         [SerializeField] private EventBusProvider _busProvider;
         [SerializeField] private RewardCatalogSO _catalog;
-
-        [Header("Tier wheels")]
-        [SerializeField] private TierWheelSlots _bronze;
-        [SerializeField] private TierWheelSlots _silver;
-        [SerializeField] private TierWheelSlots _gold;
-
-        [System.Serializable]
-        public struct TierWheelSlots
-        {
-            public WheelConfigSO Config;
-            public WheelSlotView[] Slots;
-        }
+        [SerializeField] private ZoneProgressionSO _zoneProgression;
+        [SerializeField] private WheelSwapper _swapper;
 
         private readonly RewardScaler _scaler = new RewardScaler();
         private SubscriptionScope _subs;
-        private Wheel _bronzeWheel;
-        private Wheel _silverWheel;
-        private Wheel _goldWheel;
         private int _currentZone = 1;
-
-        private void Awake()
-        {
-            _bronzeWheel = _bronze.Config?.ToWheel();
-            _silverWheel = _silver.Config?.ToWheel();
-            _goldWheel = _gold.Config?.ToWheel();
-        }
 
         private void OnEnable()
         {
@@ -76,16 +57,22 @@ namespace Game.Presentation.Views
 
         private void PopulateAll()
         {
-            PopulateTier(_bronzeWheel, _bronze.Slots);
-            PopulateTier(_silverWheel, _silver.Slots);
-            PopulateTier(_goldWheel, _gold.Slots);
+            IReadOnlyList<WheelConfigSO> configs = _zoneProgression.UniqueConfigs();
+            for (int i = 0; i < configs.Count; i++)
+            {
+                WheelConfigSO config = configs[i];
+                Wheel wheel = config.CachedWheel;
+                WheelView view = _swapper.GetView(wheel);
+                if (view == null) continue;
+                PopulateTier(wheel, view.Slots);
+            }
         }
 
-        private void PopulateTier(Wheel wheel, WheelSlotView[] slots)
+        private void PopulateTier(Wheel wheel, IReadOnlyList<WheelSlotView> slots)
         {
             if (wheel == null || slots == null) return;
 
-            int count = Mathf.Min(slots.Length, wheel.Slices.Count);
+            int count = Mathf.Min(slots.Count, wheel.Slices.Count);
             for (int i = 0; i < count; i++)
             {
                 SliceData slice = wheel.Slices[i];

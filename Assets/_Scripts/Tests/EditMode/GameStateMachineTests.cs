@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Game.Core.States;
@@ -13,7 +13,6 @@ namespace Game.Tests.EditMode
     public class GameStateMachineTests
     {
         private static readonly RewardId GoldId = new RewardId("gold");
-        private static readonly RewardId CashId = new RewardId("cash");
         private static readonly RewardId BombId = new RewardId("bomb");
         private static readonly RewardId Knife  = new RewardId("knife");
 
@@ -57,7 +56,7 @@ namespace Game.Tests.EditMode
             machine.StateChanged += s => visited.Add(s.GetType());
 
             machine.RequestSpin();
-    
+
             Assert.IsInstanceOf<SpinningState>(machine.Current);
             Assert.AreEqual(typeof(SpinningState), visited[0]);
 
@@ -144,7 +143,7 @@ namespace Game.Tests.EditMode
             GameStateMachine machine = MakeMachine(rewardOnSpin: false);
             machine.ChangeState<IdleState>();
             machine.RequestSpin();
-            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent()); 
+            machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
 
             Assert.IsInstanceOf<BombHitState>(machine.Current);
             machine.RequestSpin();
@@ -164,7 +163,7 @@ namespace Game.Tests.EditMode
             machine.RequestRevive();
 
             Assert.IsInstanceOf<IdleState>(machine.Current);
-            Assert.AreEqual(50, machine.Context.Session.Gold);
+            Assert.AreEqual(50, machine.Context.Session.Inventory.GetCount(GoldId));
             Assert.IsTrue(machine.Context.Session.IsZoneRevived(machine.Context.Session.CurrentZone));
         }
 
@@ -218,9 +217,11 @@ namespace Game.Tests.EditMode
 
 
         [Test]
-        public void RequestLeave_OnBronzeZone_IsIgnored()
+        public void RequestLeave_OnNonLeavableTier_IsIgnored()
         {
+            // Zone 2 is Bronze (non-leavable) in the standard progression.
             GameStateMachine machine = MakeMachine(rewardOnSpin: true);
+            machine.Context.Session.AdvanceZone(); // 1 -> 2 (Bronze)
             machine.ChangeState<IdleState>();
 
             machine.RequestLeave();
@@ -250,7 +251,6 @@ namespace Game.Tests.EditMode
             machine.ChangeState<IdleState>();
 
             machine.RequestSpin();
-            // Don't publish the animation event yet.
 
             Assert.IsInstanceOf<SpinningState>(machine.Current);
             Assert.AreEqual(1, machine.Context.Session.CurrentZone,
@@ -265,7 +265,7 @@ namespace Game.Tests.EditMode
             machine.ChangeState<IdleState>();
 
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
-            machine.RequestRevive();           
+            machine.RequestRevive();
 
             machine.RequestSpin();
             Assert.IsInstanceOf<SpinningState>(machine.Current);
@@ -311,7 +311,7 @@ namespace Game.Tests.EditMode
                 machine.Context.Session.AdvanceZone();
             }
             machine.ChangeState<IdleState>();
-            machine.RequestLeave(); // → GameOverState
+            machine.RequestLeave();
 
             machine.RequestRestart();
 
@@ -351,25 +351,20 @@ namespace Game.Tests.EditMode
             List<SliceData> slices = new List<SliceData>(Wheel.SliceCount) { targetSlice };
             for (int i = 1; i < Wheel.SliceCount; i++)
             {
-                slices.Add(new SliceData(Knife, 1, 0, 0, false)); 
+                slices.Add(new SliceData(Knife, 1, 0, 0, false));
             }
 
-            Dictionary<WheelTier, Wheel> wheels = new Dictionary<WheelTier, Wheel>
-            {
-                { WheelTier.Bronze, new Wheel(WheelTier.Bronze, slices) },
-                { WheelTier.Silver, new Wheel(WheelTier.Silver, slices) },
-                { WheelTier.Gold,   new Wheel(WheelTier.Gold,   slices) }
-            };
+            Wheel bronze = new Wheel(canLeaveFrom: false, slices);
+            Wheel silver = new Wheel(canLeaveFrom: true, slices);
+            Wheel gold = new Wheel(canLeaveFrom: true, slices);
 
             GameSession session = new GameSession(
                 spinResolver: new SpinResolver(),
                 rewardScaler: new RewardScaler(),
-                zoneTierResolver: new ZoneTierResolver(5, 30),
+                zoneTierResolver: new ZoneTierResolver(
+                    ZoneTierResolverTests.StandardOverrides(silver, gold), bronze),
                 random: new SeededRandomProvider(0),
-                wheelsByTier: wheels,
-                goldRewardId: GoldId,
-                cashRewardId: CashId,
-                reviveCostGold: reviveCost);
+                reviveCost: new[] { new Reward(GoldId, reviveCost) });
 
             EventBus bus = new EventBus();
             StateContext context = new StateContext(session, bus);
@@ -387,7 +382,7 @@ namespace Game.Tests.EditMode
             machine.RequestSpin();
             machine.Context.Bus.Publish(new SpinAnimationCompletedEvent());
             machine.Context.Bus.Publish(new RevealAnimationCompletedEvent());
-            machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent()); // ← new
+            machine.Context.Bus.Publish(new ZoneTransitionAnimationCompletedEvent());
 
             Assert.AreEqual(4, visited.Count);
             Assert.AreEqual(typeof(SpinningState),       visited[0]);

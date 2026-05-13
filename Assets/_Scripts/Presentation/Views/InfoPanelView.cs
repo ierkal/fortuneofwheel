@@ -1,8 +1,9 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.Data.Configs;
 using Game.Data.Rewards;
+using Game.Data.Wheels;
 using Game.Domain.Events;
 
 namespace Game.Presentation.Views
@@ -17,6 +18,10 @@ namespace Game.Presentation.Views
 
         [Header("Mode")]
         [SerializeField] private PanelType _type;
+
+        [Header("Tier targets")]
+        [Tooltip("Tier whose next zone is previewed by this panel.")]
+        [SerializeField] private WheelConfigSO _targetTier;
 
         [Header("Display")]
         [SerializeField] private TMP_Text _zoneNumberText;
@@ -55,24 +60,34 @@ namespace Game.Presentation.Views
 
         private void Refresh(int currentZone)
         {
+            if (_targetTier == null)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
+            int? nextZone = _zoneProgression.FindNextZoneMatching(_targetTier, currentZone);
+
             if (_type == PanelType.Safe)
             {
-                int nextSafe = ComputeNextSafeZone(currentZone);
-                _zoneNumberText.text = nextSafe.ToString();
+                _zoneNumberText.text = nextZone.HasValue ? nextZone.Value.ToString() : "-";
             }
             else
             {
-                int superInterval = _zoneProgression.SuperInterval;
-                int nextSuperZone = ((currentZone / superInterval) + 1) * superInterval;
-                int nextIndex = (nextSuperZone / superInterval) - 1;
+                if (!nextZone.HasValue)
+                {
+                    gameObject.SetActive(false);
+                    return;
+                }
 
+                int index = _zoneProgression.CountZonesMatching(_targetTier, 1, nextZone.Value) - 1;
                 RewardSO bonusReward = _bonusCatalog != null
-                    ? _bonusCatalog.GetByIndexOrNull(nextIndex)
+                    ? _bonusCatalog.GetByIndexOrNull(index)
                     : null;
 
                 if (bonusReward != null)
                 {
-                    _zoneNumberText.text = nextSuperZone.ToString();
+                    _zoneNumberText.text = nextZone.Value.ToString();
                     _rewardIconImage.sprite = bonusReward.Icon;
                     _rewardIconImage.enabled = true;
                     gameObject.SetActive(true);
@@ -82,19 +97,6 @@ namespace Game.Presentation.Views
                     gameObject.SetActive(false);
                 }
             }
-        }
-
-        private int ComputeNextSafeZone(int currentZone)
-        {
-            int safeInterval = _zoneProgression.SafeInterval;
-            int superInterval = _zoneProgression.SuperInterval;
-
-            int next = ((currentZone / safeInterval) + 1) * safeInterval;
-            while (next % superInterval == 0)
-            {
-                next += safeInterval;
-            }
-            return next;
         }
     }
 }

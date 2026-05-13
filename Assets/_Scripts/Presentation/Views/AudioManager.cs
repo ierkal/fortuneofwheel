@@ -1,8 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 using Game.Data.Audio;
 using Game.Data.Configs;
+using Game.Data.Wheels;
 using Game.Domain.Events;
 
 namespace Game.Presentation.Views
@@ -13,6 +14,12 @@ namespace Game.Presentation.Views
         [SerializeField] private EventBusProvider _busProvider;
         [SerializeField] private ZoneProgressionSO _zoneProgression;
         [SerializeField] private AudioCatalogSO _catalog;
+
+        [Header("Tier audio cues")]
+        [Tooltip("Plays the SafeZoneReached cue when the player lands on this tier (e.g. silver).")]
+        [SerializeField] private WheelConfigSO _safeTier;
+        [Tooltip("Plays the SuperZoneReached cue when the player lands on this tier (e.g. gold).")]
+        [SerializeField] private WheelConfigSO _superTier;
 
         [Header("Mixing")]
         [SerializeField, Range(0f, 1f)] private float _masterVolume = 1f;
@@ -97,14 +104,14 @@ namespace Game.Presentation.Views
 
         private void OnZoneChanged(ZoneChangedEvent e)
         {
-            int superInterval = _zoneProgression.SuperInterval;
-            int safeInterval = _zoneProgression.SafeInterval;
+            WheelConfigSO cfg = _zoneProgression.ResolveConfigForZone(e.NewZone);
+            if (cfg == null) return;
 
-            if (e.NewZone % superInterval == 0)
+            if (cfg == _superTier)
             {
                 Play(AudioEvent.SuperZoneReached);
             }
-            else if (e.NewZone % safeInterval == 0)
+            else if (cfg == _safeTier)
             {
                 Play(AudioEvent.SafeZoneReached);
             }
@@ -117,9 +124,9 @@ namespace Game.Presentation.Views
             if (entry.Clip == null) return null;
 
             AudioSource src = NextSource();
-            
+
             src.DOKill();
-            
+
             src.clip = entry.Clip;
             src.volume = entry.Volume * _masterVolume;
             src.Play();
@@ -129,7 +136,7 @@ namespace Game.Presentation.Views
         private void FadeOutAndStop(AudioSource src, AudioClip expectedClip, float duration)
         {
             if (src == null || src.clip != expectedClip || !src.isPlaying) return;
-            
+
             src.DOFade(0f, duration)
                .OnComplete(() =>
                {

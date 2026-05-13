@@ -7,10 +7,12 @@ namespace Game.Domain.Wheels
     {
         public const int SliceCount = 8;
 
-        public WheelTier Tier { get; }
-        public IReadOnlyList<SliceData> Slices { get; }
+        private readonly SliceData[] _slices;
 
-        public Wheel(WheelTier tier, IReadOnlyList<SliceData> slices)
+        public bool CanLeaveFrom { get; }
+        public IReadOnlyList<SliceData> Slices => _slices;
+
+        public Wheel(bool canLeaveFrom, IReadOnlyList<SliceData> slices)
         {
             if (slices == null)
             {
@@ -23,8 +25,27 @@ namespace Game.Domain.Wheels
                     nameof(slices));
             }
 
-            Tier = tier;
-            Slices = slices;
+            CanLeaveFrom = canLeaveFrom;
+            _slices = new SliceData[SliceCount];
+            for (int i = 0; i < SliceCount; i++)
+            {
+                _slices[i] = slices[i];
+            }
+        }
+
+        public void StripBombs()
+        {
+            SliceData replacement = null;
+            for (int i = 0; i < _slices.Length; i++)
+            {
+                if (!_slices[i].IsBomb) { replacement = _slices[i]; break; }
+            }
+            if (replacement == null) return;
+
+            for (int i = 0; i < _slices.Length; i++)
+            {
+                if (_slices[i].IsBomb) _slices[i] = replacement;
+            }
         }
     }
 }
