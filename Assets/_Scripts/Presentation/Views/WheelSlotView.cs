@@ -22,7 +22,7 @@ namespace Game.Presentation.Views
                 _iconImage.enabled = false;
             }
 
-            _amountText.text = amount > 0 ? $"x{amount}" : "";
+            _amountText.text = RewardFormat.Count(amount);
         }
     }
 }
