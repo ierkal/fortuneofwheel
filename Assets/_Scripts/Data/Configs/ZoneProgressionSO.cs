@@ -1,93 +1,145 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Game.Data.Wheels;
 using Game.Domain.Wheels;
+using Game.Domain.Zones;
 
 namespace Game.Data.Configs
 {
     [CreateAssetMenu(menuName = "Game/Zone Progression", fileName = "ZoneProgression")]
     public sealed class ZoneProgressionSO : ScriptableObject
     {
-        [SerializeField, Min(1)] private int _safeInterval = 5;
-        [SerializeField, Min(1)] private int _superInterval = 30;
-        [SerializeField] private WheelConfigSO _bronzeWheel;
-        [SerializeField] private WheelConfigSO _silverWheel;
-        [SerializeField] private WheelConfigSO _goldWheel;
+        [Serializable]
+        public sealed class OverrideEntry
+        {
+            [Tooltip("Tier wheel this rule selects.")]
+            public WheelConfigSO Config;
 
-        public int SafeInterval => _safeInterval;
-        public int SuperInterval => _superInterval;
-        public WheelConfigSO BronzeWheel => _bronzeWheel;
-        public WheelConfigSO SilverWheel => _silverWheel;
-        public WheelConfigSO GoldWheel => _goldWheel;
+            [Tooltip("Condition under which this rule fires.")]
+            public TierTriggerType Trigger;
 
-        [Header("Tier colors (zone strip)")]
-        [SerializeField] private TierColors _bronzeColors = new TierColors
-        {
-            Background = new Color(1f, 1f, 1f, 1f),
-            Text = new Color(0f, 0f, 0f, 1f)
-        };
-        [SerializeField] private TierColors _silverColors = new TierColors
-        {
-            Background = new Color(0x2B / 255f, 0xFF / 255f, 0x0D / 255f, 1f),
-            Text = new Color(0x16 / 255f, 0x7E / 255f, 0x00 / 255f, 1f)
-        };
-        [SerializeField] private TierColors _goldColors = new TierColors
-        {
-            Background = new Color(0xFF / 255f, 0xA2 / 255f, 0x23 / 255f, 1f),
-            Text = new Color(0xFF / 255f, 0xCF / 255f, 0x00 / 255f, 1f)
-        };
+            [Tooltip("EveryN: interval (5 = every 5th zone). OnZoneEquals: the exact zone number. Ignored for OnRevived.")]
+            public int TriggerParam;
+        }
 
-        public TierColors GetColorsForTier(WheelTier tier)
+        [Tooltip("Rules tried in order (top-down). First match wins.")]
+        [SerializeField] private OverrideEntry[] _overrides;
+
+        [Tooltip("Catch-all wheel used when no override matches.")]
+        [SerializeField] private WheelConfigSO _defaultConfig;
+
+        [NonSerialized] private ZoneTierResolver _cachedResolver;
+        private static readonly HashSet<int> EmptyRevived = new HashSet<int>();
+
+        public IReadOnlyList<OverrideEntry> Overrides => _overrides;
+        public WheelConfigSO DefaultConfig => _defaultConfig;
+        public Wheel DefaultWheel => _defaultConfig != null ? _defaultConfig.CachedWheel : null;
+
+        public IReadOnlyList<TierEntry> BuildOverrideEntries()
         {
-            switch (tier)
+            ValidateEntries();
+            TierEntry[] result = new TierEntry[_overrides.Length];
+            for (int i = 0; i < _overrides.Length; i++)
             {
-                case WheelTier.Silver: return _silverColors;
-                case WheelTier.Gold:   return _goldColors;
-                default:               return _bronzeColors;
+                OverrideEntry e = _overrides[i];
+                result[i] = new TierEntry(e.Config.CachedWheel, e.Trigger, e.TriggerParam);
+            }
+            return result;
+        }
+
+        public WheelConfigSO ResolveConfig(Wheel wheel)
+        {
+            if (wheel == null) return null;
+            if (_defaultConfig != null && ReferenceEquals(_defaultConfig.CachedWheel, wheel))
+            {
+                return _defaultConfig;
+            }
+            if (_overrides == null) return null;
+            for (int i = 0; i < _overrides.Length; i++)
+            {
+                OverrideEntry e = _overrides[i];
+                if (e?.Config == null) continue;
+                if (ReferenceEquals(e.Config.CachedWheel, wheel)) return e.Config;
+            }
+            return null;
+        }
+
+        public WheelConfigSO ResolveConfigForZone(int zone, ISet<int> revivedZones = null)
+        {
+            if (_cachedResolver == null)
+            {
+                _cachedResolver = new ZoneTierResolver(BuildOverrideEntries(), DefaultWheel);
+            }
+            Wheel w = _cachedResolver.Resolve(zone, revivedZones ?? EmptyRevived);
+            return ResolveConfig(w);
+        }
+
+        public int CountZonesMatching(WheelConfigSO target, int fromZoneInclusive, int toZoneInclusive)
+        {
+            if (target == null) return 0;
+            int count = 0;
+            for (int z = fromZoneInclusive; z <= toZoneInclusive; z++)
+            {
+                if (ResolveConfigForZone(z) == target) count++;
+            }
+            return count;
+        }
+
+        public int? FindNextZoneMatching(WheelConfigSO target, int fromZoneExclusive, int maxLookahead = 10000)
+        {
+            if (target == null) return null;
+            int end = fromZoneExclusive + maxLookahead;
+            for (int z = fromZoneExclusive + 1; z <= end; z++)
+            {
+                if (ResolveConfigForZone(z) == target) return z;
+            }
+            return null;
+        }
+
+        public IReadOnlyList<WheelConfigSO> UniqueConfigs()
+        {
+            List<WheelConfigSO> result = new List<WheelConfigSO>();
+            if (_defaultConfig != null) result.Add(_defaultConfig);
+            if (_overrides != null)
+            {
+                for (int i = 0; i < _overrides.Length; i++)
+                {
+                    WheelConfigSO cfg = _overrides[i]?.Config;
+                    if (cfg == null) continue;
+                    if (!result.Contains(cfg)) result.Add(cfg);
+                }
+            }
+            return result;
+        }
+
+        private void ValidateEntries()
+        {
+            if (_defaultConfig == null)
+            {
+                throw new InvalidOperationException(
+                    $"ZoneProgressionSO '{name}' has no _defaultConfig assigned.");
+            }
+            if (_overrides == null) return;
+            for (int i = 0; i < _overrides.Length; i++)
+            {
+                OverrideEntry e = _overrides[i];
+                if (e == null)
+                {
+                    throw new InvalidOperationException(
+                        $"ZoneProgressionSO '{name}' override [{i}] is null.");
+                }
+                if (e.Config == null)
+                {
+                    throw new InvalidOperationException(
+                        $"ZoneProgressionSO '{name}' override [{i}] has no WheelConfigSO assigned.");
+                }
             }
         }
 
-        [System.Serializable]
-        public struct TierColors
+        private void OnValidate()
         {
-            public Color Background;
-            public Color Text;
-        }
-        
-        
-        public IReadOnlyDictionary<WheelTier, Wheel> BuildWheelsByTier()
-        {
-            ValidateReferences();
-            return new Dictionary<WheelTier, Wheel>
-            {
-                { WheelTier.Bronze, _bronzeWheel.ToWheel() },
-                { WheelTier.Silver, _silverWheel.ToWheel() },
-                { WheelTier.Gold,   _goldWheel.ToWheel() }
-            };
-        }
-
-        private void ValidateReferences()
-        {
-            if (_bronzeWheel == null)
-                throw new InvalidOperationException(
-                    $"ZoneProgressionSO '{name}' is missing BronzeWheel reference.");
-            if (_silverWheel == null)
-                throw new InvalidOperationException(
-                    $"ZoneProgressionSO '{name}' is missing SilverWheel reference.");
-            if (_goldWheel == null)
-                throw new InvalidOperationException(
-                    $"ZoneProgressionSO '{name}' is missing GoldWheel reference.");
-
-            if (_bronzeWheel.Tier != WheelTier.Bronze)
-                throw new InvalidOperationException(
-                    $"BronzeWheel slot in '{name}' references a wheel with tier {_bronzeWheel.Tier}.");
-            if (_silverWheel.Tier != WheelTier.Silver)
-                throw new InvalidOperationException(
-                    $"SilverWheel slot in '{name}' references a wheel with tier {_silverWheel.Tier}.");
-            if (_goldWheel.Tier != WheelTier.Gold)
-                throw new InvalidOperationException(
-                    $"GoldWheel slot in '{name}' references a wheel with tier {_goldWheel.Tier}.");
+            _cachedResolver = null;
         }
     }
 }

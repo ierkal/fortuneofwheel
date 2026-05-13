@@ -1,4 +1,3 @@
-﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,13 +53,13 @@ namespace Game.Core.Boot
             _sessionProvider.Initialize(_session);
             BuildStateMachine();
             ForwardSessionEventsToBus();
-            
+
             _bus.Subscribe<ZoneStripSlideCompletedEvent>(OnStripSlideCompleted);
             _bus.Subscribe<WheelSwapCompletedEvent>(OnWheelSwapCompleted);
             _bus.Subscribe<ZoneChangedEvent>(OnZoneChangedResetGate);
             _bus.Subscribe<BonusAnimationStartedEvent>(OnBonusAnimationStarted);
             _bus.Subscribe<BonusAnimationCompletedEvent>(OnBonusAnimationCompleted);
-            
+
             WireButtons();
             HookStateChanges();
 
@@ -107,18 +106,6 @@ namespace Game.Core.Boot
             changed |= TryBind(ref _giveUpButton,     "ui_button_giveup");
             changed |= TryBind(ref _restartButton,    "ui_restart_button");
             changed |= TryBindGameObject(ref _deathScreenPanel, "death_screen_parent");
-
-            if (_spinButtons == null || _spinButtons.Length != 3 || _spinButtons[0] == null || _spinButtons[1] == null || _spinButtons[2] == null)
-            {
-                Button bronze = FindByName<Button>("ui_bronze_spin_button");
-                Button silver = FindByName<Button>("ui_silver_spin_button");
-                Button gold   = FindByName<Button>("ui_gold_spin_button");
-                if (bronze != null && silver != null && gold != null)
-                {
-                    _spinButtons = new[] { bronze, silver, gold };
-                    changed = true;
-                }
-            }
 
             if (changed) UnityEditor.EditorUtility.SetDirty(this);
         }
@@ -184,22 +171,20 @@ namespace Game.Core.Boot
         {
             _bus = new EventBus();
 
-            IReadOnlyDictionary<WheelTier, Wheel> wheels = _zoneProgression.BuildWheelsByTier();
-    
+            IReadOnlyList<TierEntry> overrides = _zoneProgression.BuildOverrideEntries();
+            Wheel defaultWheel = _zoneProgression.DefaultWheel;
+
             if (_config.DisableBombs)
             {
-                wheels = StripBombsFromWheels(wheels);
+                StripBombsFromEntries(overrides, defaultWheel);
                 Debug.LogWarning("[GameInstaller] DisableBombs enabled — all bomb slices replaced. TURN OFF before shipping.");
             }
-          
+
             _session = new GameSession(
                 spinResolver: new SpinResolver(),
                 rewardScaler: new RewardScaler(),
-                zoneTierResolver: new ZoneTierResolver(
-                    _zoneProgression.SafeInterval,
-                    _zoneProgression.SuperInterval),
+                zoneTierResolver: new ZoneTierResolver(overrides, defaultWheel),
                 random: new SystemRandomProvider(),
-                wheelsByTier: wheels,
                 reviveCost: _config.ReviveCost,
                 reviveCostMultiplier: _config.ReviveCostMultiplier);
 
@@ -355,11 +340,11 @@ namespace Game.Core.Boot
                     if (btn != null) btn.interactable = isIdle && !_bonusInProgress;
                 }
             }
-    
+
             if (_leaveButton != null)
             {
-                WheelTier tier = _session.CurrentTier;
-                bool canLeave = isIdle && (tier == WheelTier.Silver || tier == WheelTier.Gold) && !_bonusInProgress;
+                Wheel wheel = _session.CurrentWheel;
+                bool canLeave = isIdle && wheel != null && wheel.CanLeaveFrom && !_bonusInProgress;
                 _leaveButton.interactable = canLeave;
             }
 
@@ -380,43 +365,24 @@ namespace Game.Core.Boot
         }
 
         #endregion
-        
-        #region Debugging
-        
-        private static IReadOnlyDictionary<WheelTier, Wheel> StripBombsFromWheels(
-            IReadOnlyDictionary<WheelTier, Wheel> originals)
-        {
-            Dictionary<WheelTier, Wheel> result = new Dictionary<WheelTier, Wheel>();
-            foreach (var pair in originals)
-            {
-                result[pair.Key] = StripBombs(pair.Value);
-            }
-            return result;
-        }
 
-        private static Wheel StripBombs(Wheel wheel)
+        #region Debugging
+
+        private static void StripBombsFromEntries(IReadOnlyList<TierEntry> overrides, Wheel defaultWheel)
         {
-            List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
-    
-            // Find the first non-bomb slice to use as the replacement.
-            SliceData replacement = null;
-            foreach (SliceData s in wheel.Slices)
+            HashSet<Wheel> seen = new HashSet<Wheel>();
+            if (defaultWheel != null && seen.Add(defaultWheel))
             {
-                if (!s.IsBomb) { replacement = s; break; }
+                defaultWheel.StripBombs();
             }
-    
-            // If for some reason every slice is a bomb (shouldn't happen), bail.
-            if (replacement == null)
+            for (int i = 0; i < overrides.Count; i++)
             {
-                Debug.LogError($"[GameInstaller] Wheel {wheel.Tier} has no non-bomb slice to use as replacement. Bombs not stripped.");
-                return wheel;
+                Wheel wheel = overrides[i].Wheel;
+                if (seen.Add(wheel))
+                {
+                    wheel.StripBombs();
+                }
             }
-    
-            foreach (SliceData s in wheel.Slices)
-            {
-                slices.Add(s.IsBomb ? replacement : s);
-            }
-            return new Wheel(wheel.Tier, slices);
         }
         #endregion
     }

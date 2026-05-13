@@ -16,7 +16,6 @@ namespace Game.Domain
         private readonly IRewardScaler _rewardScaler;
         private readonly IZoneTierResolver _zoneTierResolver;
         private readonly IRandomProvider _random;
-        private readonly IReadOnlyDictionary<WheelTier, Wheel> _wheelsByTier;
         private readonly List<Reward> _baseReviveCost;
         private readonly List<Reward> _currentReviveCost;
         private readonly float _reviveCostMultiplier;
@@ -33,8 +32,7 @@ namespace Game.Domain
         public Inventory Inventory => _inventory;
         public bool IsZoneRevived(int zoneNumber) => _revivedZones.Contains(zoneNumber);
         public int RevivedZoneCount => _revivedZones.Count;
-        public WheelTier CurrentTier => _zoneTierResolver.Resolve(CurrentZone, _revivedZones);
-        public Wheel CurrentWheel => _wheelsByTier[CurrentTier];
+        public Wheel CurrentWheel => _zoneTierResolver.Resolve(CurrentZone, _revivedZones);
         public IReadOnlyList<Reward> ReviveCost => _currentReviveCost;
 
         #endregion
@@ -61,7 +59,6 @@ namespace Game.Domain
             IRewardScaler rewardScaler,
             IZoneTierResolver zoneTierResolver,
             IRandomProvider random,
-            IReadOnlyDictionary<WheelTier, Wheel> wheelsByTier,
             IReadOnlyList<Reward> reviveCost,
             float reviveCostMultiplier = 1.0f)
         {
@@ -69,17 +66,7 @@ namespace Game.Domain
             _rewardScaler = rewardScaler ?? throw new ArgumentNullException(nameof(rewardScaler));
             _zoneTierResolver = zoneTierResolver ?? throw new ArgumentNullException(nameof(zoneTierResolver));
             _random = random ?? throw new ArgumentNullException(nameof(random));
-            _wheelsByTier = wheelsByTier ?? throw new ArgumentNullException(nameof(wheelsByTier));
             if (reviveCost == null) throw new ArgumentNullException(nameof(reviveCost));
-
-            if (!wheelsByTier.ContainsKey(WheelTier.Bronze)
-             || !wheelsByTier.ContainsKey(WheelTier.Silver)
-             || !wheelsByTier.ContainsKey(WheelTier.Gold))
-            {
-                throw new ArgumentException(
-                    "wheelsByTier must contain entries for Bronze, Silver, and Gold.",
-                    nameof(wheelsByTier));
-            }
 
             for (int i = 0; i < reviveCost.Count; i++)
             {
@@ -115,14 +102,13 @@ namespace Game.Domain
         public SpinResult Spin()
         {
             Wheel wheel = CurrentWheel;
-            WheelTier tier = CurrentTier;
 
-            SpinStarted?.Invoke(new SpinStartedEvent(CurrentZone, tier));
+            SpinStarted?.Invoke(new SpinStartedEvent(CurrentZone, wheel));
 
             int sliceIndex = _spinResolver.Resolve(wheel, _random);
             SliceData slice = wheel.Slices[sliceIndex];
 
-            SpinResolved?.Invoke(new SpinResolvedEvent(CurrentZone, tier, sliceIndex, slice.IsBomb));
+            SpinResolved?.Invoke(new SpinResolvedEvent(CurrentZone, wheel, sliceIndex, slice.IsBomb));
 
             if (slice.IsBomb)
             {
@@ -152,7 +138,7 @@ namespace Game.Domain
         {
             int previous = CurrentZone;
             CurrentZone = previous + 1;
-            ZoneChanged?.Invoke(new ZoneChangedEvent(previous, CurrentZone, CurrentTier));
+            ZoneChanged?.Invoke(new ZoneChangedEvent(previous, CurrentZone, CurrentWheel));
         }
 
         public bool CanRevive() => _inventory.CanAfford(_currentReviveCost);

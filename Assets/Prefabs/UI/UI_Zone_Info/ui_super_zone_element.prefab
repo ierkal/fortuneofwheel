@@ -56,6 +56,7 @@ MonoBehaviour:
   _busProvider: {fileID: 0}
   _zoneProgression: {fileID: 11400000, guid: ea9b9f6f4a0196d479166260ad45f93b, type: 2}
   _type: 1
+  _targetTier: {fileID: 11400000, guid: e22c62db52e3e89418827c347cd95b8a, type: 2}
   _zoneNumberText: {fileID: 7199245406957022761}
   _bonusCatalog: {fileID: 11400000, guid: 04fa92621afdbf14f922973d841585c0, type: 2}
   _rewardIconImage: {fileID: 4228161119883379173}

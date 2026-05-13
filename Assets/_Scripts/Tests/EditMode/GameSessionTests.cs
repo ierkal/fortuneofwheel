@@ -42,26 +42,34 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void CurrentTier_AtZone1_IsBronze()
+        public void CurrentWheel_AtZone1_IsSilver()
         {
-            GameSession session = MakeSession();
-            Assert.AreEqual(WheelTier.Bronze, session.CurrentTier);
+            GameSession session = MakeStandardSession(out Wheel _, out Wheel silver, out Wheel _2);
+            Assert.AreSame(silver, session.CurrentWheel);
         }
 
         [Test]
-        public void CurrentTier_AtZone5_IsSilver()
+        public void CurrentWheel_AtZone5_IsSilver()
         {
-            GameSession session = MakeSession();
+            GameSession session = MakeStandardSession(out Wheel _, out Wheel silver, out Wheel _2);
             AdvanceTo(session, zone: 5);
-            Assert.AreEqual(WheelTier.Silver, session.CurrentTier);
+            Assert.AreSame(silver, session.CurrentWheel);
         }
 
         [Test]
-        public void CurrentTier_AtZone30_IsGold()
+        public void CurrentWheel_AtZone30_IsGold()
         {
-            GameSession session = MakeSession();
+            GameSession session = MakeStandardSession(out Wheel _, out Wheel _2, out Wheel gold);
             AdvanceTo(session, zone: 30);
-            Assert.AreEqual(WheelTier.Gold, session.CurrentTier);
+            Assert.AreSame(gold, session.CurrentWheel);
+        }
+
+        [Test]
+        public void CurrentWheel_AtZone2_IsBronze()
+        {
+            GameSession session = MakeStandardSession(out Wheel bronze, out Wheel _, out Wheel _2);
+            AdvanceTo(session, zone: 2);
+            Assert.AreSame(bronze, session.CurrentWheel);
         }
 
 
@@ -85,8 +93,9 @@ namespace Game.Tests.EditMode
         {
             Wheel wheel = WheelWithSingleWeightedSlice(
                 weightedIndex: 0,
-                slice: NewSlice(Grenade, baseAmount: 5, growth: 0));
-            GameSession session = MakeSession(bronzeWheel: wheel);
+                slice: NewSlice(Grenade, baseAmount: 5, growth: 0),
+                canLeaveFrom: false);
+            GameSession session = MakeSession(uniformWheel: wheel);
 
             SpinResult result = session.Spin();
 
@@ -100,8 +109,9 @@ namespace Game.Tests.EditMode
         {
             Wheel wheel = WheelWithSingleWeightedSlice(
                 weightedIndex: 3,
-                slice: NewSlice(BombId, baseAmount: 0, growth: 0, isBomb: true));
-            GameSession session = MakeSession(bronzeWheel: wheel);
+                slice: NewSlice(BombId, baseAmount: 0, growth: 0, isBomb: true),
+                canLeaveFrom: false);
+            GameSession session = MakeSession(uniformWheel: wheel);
 
             SpinResult result = session.Spin();
 
@@ -114,11 +124,9 @@ namespace Game.Tests.EditMode
         {
             Wheel wheel = WheelWithSingleWeightedSlice(
                 weightedIndex: 0,
-                slice: NewSlice(Grenade, baseAmount: 2, growth: 3));
-            GameSession session = MakeSession(bronzeWheel: wheel);
-            AdvanceTo(session, zone: 5);
-
-            session = MakeSession(bronzeWheel: wheel, silverWheel: wheel, goldWheel: wheel);
+                slice: NewSlice(Grenade, baseAmount: 2, growth: 3),
+                canLeaveFrom: true);
+            GameSession session = MakeSession(uniformWheel: wheel);
             AdvanceTo(session, zone: 5);
 
             SpinResult result = session.Spin();
@@ -221,16 +229,16 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void AdvanceZone_ToZone5_NewTierIsSilver()
+        public void AdvanceZone_ToZone5_NewWheelIsSilver()
         {
-            GameSession session = MakeSession();
+            GameSession session = MakeStandardSession(out Wheel _, out Wheel silver, out Wheel _2);
             AdvanceTo(session, zone: 4);
             ZoneChangedEvent? seen = null;
             session.ZoneChanged += e => seen = e;
 
             session.AdvanceZone();
 
-            Assert.AreEqual(WheelTier.Silver, seen.Value.NewTier);
+            Assert.AreSame(silver, seen.Value.NewWheel);
         }
 
         [Test]
@@ -273,13 +281,14 @@ namespace Game.Tests.EditMode
         [Test]
         public void TryRevive_MarksCurrentZoneAsSafe()
         {
-            GameSession session = MakeSession(reviveCost: new Reward[0]);
+            GameSession session = MakeStandardSession(out Wheel bronze, out Wheel silver, out Wheel _,
+                reviveCost: new Reward[0]);
             AdvanceTo(session, zone: 7);
-            Assert.AreEqual(WheelTier.Bronze, session.CurrentTier);
+            Assert.AreSame(bronze, session.CurrentWheel);
 
             session.TryRevive();
 
-            Assert.AreEqual(WheelTier.Silver, session.CurrentTier);
+            Assert.AreSame(silver, session.CurrentWheel);
         }
 
         [Test]
@@ -484,24 +493,6 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void Constructor_WithMissingTierInWheels_ThrowsArgumentException()
-        {
-            Dictionary<WheelTier, Wheel> incomplete = new Dictionary<WheelTier, Wheel>
-            {
-                { WheelTier.Bronze, MakeUniformWheel(WheelTier.Bronze) },
-                { WheelTier.Silver, MakeUniformWheel(WheelTier.Silver) }
-            };
-
-            Assert.Throws<ArgumentException>(() => new GameSession(
-                new SpinResolver(),
-                new RewardScaler(),
-                new ZoneTierResolver(5, 30),
-                new SeededRandomProvider(0),
-                incomplete,
-                GoldCost(50)));
-        }
-
-        [Test]
         public void Constructor_WithNegativeReviveCost_ThrowsArgumentOutOfRangeException()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => MakeSession(reviveCost: new[] { new Reward(GoldId, -1) }));
@@ -510,39 +501,49 @@ namespace Game.Tests.EditMode
         private static Reward[] GoldCost(int amount) => new[] { new Reward(GoldId, amount) };
 
         private static GameSession MakeSession(
-            Wheel bronzeWheel = null,
-            Wheel silverWheel = null,
-            Wheel goldWheel = null,
+            Wheel uniformWheel = null,
             Reward[] reviveCost = null,
             float reviveCostMultiplier = 1.0f)
         {
-            Dictionary<WheelTier, Wheel> wheels = new Dictionary<WheelTier, Wheel>
-            {
-                { WheelTier.Bronze, bronzeWheel ?? MakeUniformWheel(WheelTier.Bronze) },
-                { WheelTier.Silver, silverWheel ?? MakeUniformWheel(WheelTier.Silver) },
-                { WheelTier.Gold,   goldWheel   ?? MakeUniformWheel(WheelTier.Gold) }
-            };
+            Wheel w = uniformWheel ?? MakeUniformWheel(canLeaveFrom: true);
             return new GameSession(
                 spinResolver: new SpinResolver(),
                 rewardScaler: new RewardScaler(),
-                zoneTierResolver: new ZoneTierResolver(safeInterval: 5, superInterval: 30),
+                zoneTierResolver: new ZoneTierResolver(Array.Empty<TierEntry>(), w),
                 random: new SeededRandomProvider(seed: 1),
-                wheelsByTier: wheels,
                 reviveCost: reviveCost ?? GoldCost(50),
                 reviveCostMultiplier: reviveCostMultiplier);
         }
 
-        private static Wheel MakeUniformWheel(WheelTier tier)
+        private static GameSession MakeStandardSession(
+            out Wheel bronze, out Wheel silver, out Wheel gold,
+            Reward[] reviveCost = null,
+            float reviveCostMultiplier = 1.0f)
+        {
+            bronze = MakeUniformWheel(canLeaveFrom: false);
+            silver = MakeUniformWheel(canLeaveFrom: true);
+            gold = MakeUniformWheel(canLeaveFrom: true);
+            return new GameSession(
+                spinResolver: new SpinResolver(),
+                rewardScaler: new RewardScaler(),
+                zoneTierResolver: new ZoneTierResolver(
+                    ZoneTierResolverTests.StandardOverrides(silver, gold), bronze),
+                random: new SeededRandomProvider(seed: 1),
+                reviveCost: reviveCost ?? GoldCost(50),
+                reviveCostMultiplier: reviveCostMultiplier);
+        }
+
+        private static Wheel MakeUniformWheel(bool canLeaveFrom)
         {
             List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
             for (int i = 0; i < Wheel.SliceCount; i++)
             {
                 slices.Add(NewSlice(Knife, baseAmount: 1, growth: 0));
             }
-            return new Wheel(tier, slices);
+            return new Wheel(canLeaveFrom, slices);
         }
 
-        private static Wheel WheelWithSingleWeightedSlice(int weightedIndex, SliceData slice)
+        private static Wheel WheelWithSingleWeightedSlice(int weightedIndex, SliceData slice, bool canLeaveFrom)
         {
             List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
             for (int i = 0; i < Wheel.SliceCount; i++)
@@ -554,7 +555,7 @@ namespace Game.Tests.EditMode
             slices[weightedIndex] = new SliceData(
                 slice.RewardId, slice.BaseAmount, slice.GrowthPerZone,
                 weight: 1, slice.IsBomb);
-            return new Wheel(WheelTier.Bronze, slices);
+            return new Wheel(canLeaveFrom, slices);
         }
 
         private static SliceData NewSlice(RewardId id, int baseAmount, int growth, int weight = 1, bool isBomb = false)

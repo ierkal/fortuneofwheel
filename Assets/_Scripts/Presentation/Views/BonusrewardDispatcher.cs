@@ -1,6 +1,7 @@
-﻿using UnityEngine;
+using UnityEngine;
 using Game.Data.Configs;
 using Game.Data.Rewards;
+using Game.Data.Wheels;
 using Game.Domain.Events;
 
 namespace Game.Presentation.Views
@@ -12,8 +13,13 @@ namespace Game.Presentation.Views
         [SerializeField] private ZoneProgressionSO _zoneProgression;
         [SerializeField] private SuperZoneBonusCatalogSO _bonusCatalog;
 
+        [Header("Tier")]
+        [Tooltip("Tier whose zones trigger a bonus reward (typically the gold/super tier).")]
+        [SerializeField] private WheelConfigSO _bonusTier;
+
         private SubscriptionScope _subs;
         private int _currentZone = 1;
+        private int _bonusZonesEncountered;
 
         private void OnEnable()
         {
@@ -42,18 +48,14 @@ namespace Game.Presentation.Views
 
         private void OnZoneTransitionCompleted(ZoneTransitionAnimationCompletedEvent _)
         {
-            int superInterval = _zoneProgression.SuperInterval;
-            if (_currentZone <= 0 || _currentZone % superInterval != 0)
-            {
-                return;
-            }
+            if (_bonusTier == null) return;
+            if (_zoneProgression.ResolveConfigForZone(_currentZone) != _bonusTier) return;
 
-            int index = (_currentZone / superInterval) - 1;
+            int index = _bonusZonesEncountered;
+            _bonusZonesEncountered++;
+
             RewardSO bonus = _bonusCatalog?.GetByIndexOrNull(index);
-            if (bonus == null)
-            {
-                return;
-            }
+            if (bonus == null) return;
 
             _busProvider.Bus.Publish(new BonusRewardEvent(_currentZone, bonus.Id));
         }
@@ -61,6 +63,7 @@ namespace Game.Presentation.Views
         private void OnSessionReset(SessionResetEvent _)
         {
             _currentZone = 1;
+            _bonusZonesEncountered = 0;
         }
     }
 }
