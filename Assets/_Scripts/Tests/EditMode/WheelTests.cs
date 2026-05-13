@@ -9,14 +9,24 @@ namespace Game.Tests.EditMode
     public class WheelTests
     {
         [Test]
-        public void Constructor_WithExactSliceCount_StoresSlicesAndTier()
+        public void Constructor_WithExactSliceCount_StoresSlicesAndCanLeaveFrom()
         {
             List<SliceData> slices = MakeUniformSlices(Wheel.SliceCount);
 
-            Wheel wheel = new Wheel(WheelTier.Bronze, slices);
+            Wheel wheel = new Wheel(canLeaveFrom: true, slices);
 
-            Assert.AreEqual(WheelTier.Bronze, wheel.Tier);
+            Assert.IsTrue(wheel.CanLeaveFrom);
             Assert.AreEqual(Wheel.SliceCount, wheel.Slices.Count);
+        }
+
+        [Test]
+        public void Constructor_WithCanLeaveFromFalse_StoresFlag()
+        {
+            List<SliceData> slices = MakeUniformSlices(Wheel.SliceCount);
+
+            Wheel wheel = new Wheel(canLeaveFrom: false, slices);
+
+            Assert.IsFalse(wheel.CanLeaveFrom);
         }
 
         [Test]
@@ -25,7 +35,7 @@ namespace Game.Tests.EditMode
             List<SliceData> slices = MakeUniformSlices(Wheel.SliceCount - 1);
 
             Assert.Throws<ArgumentException>(
-                () => new Wheel(WheelTier.Silver, slices));
+                () => new Wheel(canLeaveFrom: true, slices));
         }
 
         [Test]
@@ -34,14 +44,36 @@ namespace Game.Tests.EditMode
             List<SliceData> slices = MakeUniformSlices(Wheel.SliceCount + 1);
 
             Assert.Throws<ArgumentException>(
-                () => new Wheel(WheelTier.Gold, slices));
+                () => new Wheel(canLeaveFrom: true, slices));
         }
 
         [Test]
         public void Constructor_WithNullSlices_ThrowsArgumentNullException()
         {
             Assert.Throws<ArgumentNullException>(
-                () => new Wheel(WheelTier.Bronze, null));
+                () => new Wheel(canLeaveFrom: false, null));
+        }
+
+        [Test]
+        public void StripBombs_ReplacesAllBombSlicesWithFirstNonBomb()
+        {
+            RewardId knife = new RewardId("knife");
+            RewardId bomb = new RewardId("bomb");
+            List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
+            slices.Add(new SliceData(bomb, 0, 0, 1, isBomb: true));
+            slices.Add(new SliceData(knife, 2, 0, 1, isBomb: false));
+            for (int i = 2; i < Wheel.SliceCount; i++)
+            {
+                slices.Add(new SliceData(bomb, 0, 0, 1, isBomb: true));
+            }
+
+            Wheel wheel = new Wheel(canLeaveFrom: false, slices);
+            wheel.StripBombs();
+
+            for (int i = 0; i < wheel.Slices.Count; i++)
+            {
+                Assert.IsFalse(wheel.Slices[i].IsBomb, $"Slice {i} should not be a bomb after StripBombs.");
+            }
         }
 
         private static List<SliceData> MakeUniformSlices(int count)

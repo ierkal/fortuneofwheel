@@ -1,16 +1,16 @@
-﻿using Game.Domain.Wheels;
+using Game.Domain.Wheels;
 
 namespace Game.Domain.Events
 {
     public readonly struct SpinStartedEvent
     {
         public int ZoneNumber { get; }
-        public WheelTier Tier { get; }
+        public Wheel Wheel { get; }
 
-        public SpinStartedEvent(int zoneNumber, WheelTier tier)
+        public SpinStartedEvent(int zoneNumber, Wheel wheel)
         {
             ZoneNumber = zoneNumber;
-            Tier = tier;
+            Wheel = wheel;
         }
     }
 }

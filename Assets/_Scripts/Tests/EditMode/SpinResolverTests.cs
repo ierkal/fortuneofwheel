@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Game.Domain.Rewards;
@@ -25,14 +25,13 @@ namespace Game.Tests.EditMode
         [Test]
         public void Resolve_WithSkewedWeights_FavorsHighWeightSlice()
         {
-            // Slice 0 has weight 90, the other 7 have weight 1 each.
             List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
             slices.Add(MakeSlice(weight: 90));
             for (int i = 1; i < Wheel.SliceCount; i++)
             {
                 slices.Add(MakeSlice(weight: 1));
             }
-            Wheel wheel = new Wheel(WheelTier.Bronze, slices);
+            Wheel wheel = new Wheel(canLeaveFrom: false, slices);
             SpinResolver resolver = new SpinResolver();
             SeededRandomProvider random = new SeededRandomProvider(seed: 1);
 
@@ -43,7 +42,6 @@ namespace Game.Tests.EditMode
                 if (resolver.Resolve(wheel, random) == 0) hitsZero++;
             }
 
-            // Slice 0 has 90/97 ≈ 92.7% probability. Expect well over half.
             Assert.Greater(hitsZero, rolls / 2,
                 $"Slice 0 hit {hitsZero}/{rolls}, expected majority.");
         }
@@ -80,8 +78,6 @@ namespace Game.Tests.EditMode
                 () => resolver.Resolve(MakeWheel(1), null));
         }
 
-        // ----- helpers -----
-
         private static Wheel MakeWheel(int uniformWeight)
         {
             List<SliceData> slices = new List<SliceData>(Wheel.SliceCount);
@@ -89,7 +85,7 @@ namespace Game.Tests.EditMode
             {
                 slices.Add(MakeSlice(weight: uniformWeight));
             }
-            return new Wheel(WheelTier.Bronze, slices);
+            return new Wheel(canLeaveFrom: false, slices);
         }
 
         private static SliceData MakeSlice(int weight) => new SliceData(

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Game.Domain.Wheels;
 
@@ -6,36 +6,45 @@ namespace Game.Domain.Zones
 {
     public sealed class ZoneTierResolver : IZoneTierResolver
     {
-        private readonly int _safeInterval;
-        private readonly int _superInterval;
+        private readonly TierEntry[] _overrides;
+        private readonly Wheel _defaultWheel;
 
-        public ZoneTierResolver(int safeInterval, int superInterval)
+        public ZoneTierResolver(IReadOnlyList<TierEntry> overrides, Wheel defaultWheel)
         {
-            if (safeInterval < 1)
+            if (overrides == null)
             {
-                throw new ArgumentOutOfRangeException(
-                    nameof(safeInterval), safeInterval,
-                    "Safe interval must be 1 or greater.");
+                throw new ArgumentNullException(nameof(overrides));
             }
-            if (superInterval < 1)
+            if (defaultWheel == null)
             {
-                throw new ArgumentOutOfRangeException(
-                    nameof(superInterval), superInterval,
-                    "Super interval must be 1 or greater.");
+                throw new ArgumentNullException(nameof(defaultWheel));
             }
 
-            _safeInterval = safeInterval;
-            _superInterval = superInterval;
+            _overrides = new TierEntry[overrides.Count];
+            for (int i = 0; i < overrides.Count; i++)
+            {
+                _overrides[i] = overrides[i];
+            }
+            _defaultWheel = defaultWheel;
         }
 
-        public WheelTier Resolve(int zoneNumber, ISet<int> revivedZones)
+        public Wheel Resolve(int zoneNumber, ISet<int> revivedZones)
         {
-            if (revivedZones.Contains(zoneNumber)) return WheelTier.Silver;
-            if (zoneNumber == 1) return WheelTier.Silver;         
-            if (zoneNumber % _superInterval == 0) return WheelTier.Gold;
-            if (zoneNumber % _safeInterval == 0) return WheelTier.Silver;
-            
-            return WheelTier.Bronze;
+            if (zoneNumber < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(zoneNumber), zoneNumber, "Zone number must be 1 or greater.");
+            }
+            if (revivedZones == null)
+            {
+                throw new ArgumentNullException(nameof(revivedZones));
+            }
+
+            for (int i = 0; i < _overrides.Length; i++)
+            {
+                if (_overrides[i].Matches(zoneNumber, revivedZones)) return _overrides[i].Wheel;
+            }
+            return _defaultWheel;
         }
     }
 }

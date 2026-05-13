@@ -1,4 +1,4 @@
-﻿using Game.Domain.Wheels;
+using Game.Domain.Wheels;
 
 namespace Game.Domain.Events
 {
@@ -6,13 +6,13 @@ namespace Game.Domain.Events
     {
         public int PreviousZone { get; }
         public int NewZone { get; }
-        public WheelTier NewTier { get; }
+        public Wheel NewWheel { get; }
 
-        public ZoneChangedEvent(int previousZone, int newZone, WheelTier newTier)
+        public ZoneChangedEvent(int previousZone, int newZone, Wheel newWheel)
         {
             PreviousZone = previousZone;
             NewZone = newZone;
-            NewTier = newTier;
+            NewWheel = newWheel;
         }
     }
 }

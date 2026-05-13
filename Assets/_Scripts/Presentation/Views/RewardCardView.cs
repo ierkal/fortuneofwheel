@@ -118,7 +118,7 @@ namespace Game.Presentation.Views
         {
             _iconImage.sprite = rewardSO.Icon;
             _titleText.text = rewardSO.DisplayName;
-            _amountText.text = $"x{amount}";
+            _amountText.text = RewardFormat.Count(amount);
             _amountText.gameObject.SetActive(true);
 
             BuildCardSequence(
@@ -140,7 +140,7 @@ namespace Game.Presentation.Views
         {
             _iconImage.sprite = bonusSO.Icon;
             _titleText.text = bonusSO.DisplayName;
-            _amountText.text = "x1";
+            _amountText.text = RewardFormat.Count(1);
             _amountText.gameObject.SetActive(true);
 
             _busProvider.Bus.Publish(new BonusAnimationStartedEvent());

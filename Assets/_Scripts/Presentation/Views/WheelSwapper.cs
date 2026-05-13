@@ -1,6 +1,9 @@
-﻿using DG.Tweening;
+using System;
+using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 using Game.Data.Configs;
+using Game.Data.Wheels;
 using Game.Domain.Events;
 using Game.Domain.Wheels;
 
@@ -8,22 +11,60 @@ namespace Game.Presentation.Views
 {
     public sealed class WheelSwapper : MonoBehaviour
     {
+        [Serializable]
+        public sealed class WheelEntry
+        {
+            public WheelConfigSO Config;
+            public WheelView View;
+        }
+
         [Header("Refs")]
         [SerializeField] private EventBusProvider _busProvider;
+        [SerializeField] private GameSessionProvider _sessionProvider;
         [SerializeField] private GameConfigSO _config;
 
-        [Header("Tier wheels")]
-        [SerializeField] private GameObject _bronzeWheel;
-        [SerializeField] private GameObject _silverWheel;
-        [SerializeField] private GameObject _goldWheel;
+        [Header("Wheels (one per tier, scene refs)")]
+        [SerializeField] private WheelEntry[] _wheels;
 
         [Header("Animation")]
         [SerializeField] private Ease _shrinkEase = Ease.InQuad;
         [SerializeField] private Ease _growEase = Ease.OutBack;
 
+        private readonly Dictionary<Wheel, WheelView> _byWheel = new Dictionary<Wheel, WheelView>();
+        private readonly List<WheelView> _instances = new List<WheelView>();
+
         private SubscriptionScope _subs;
-        private WheelTier _currentTier = WheelTier.Silver;
+        private Wheel _currentWheel;
         private Sequence _activeSequence;
+        private bool _initialized;
+
+        public IReadOnlyList<WheelView> AllViews => _instances;
+
+        public WheelView GetView(Wheel wheel)
+        {
+            if (wheel == null) return null;
+            EnsureInitialized();
+            return _byWheel.TryGetValue(wheel, out WheelView view) ? view : null;
+        }
+
+        private void Awake() => EnsureInitialized();
+
+        private void EnsureInitialized()
+        {
+            if (_initialized) return;
+            _initialized = true;
+            if (_wheels == null) return;
+
+            for (int i = 0; i < _wheels.Length; i++)
+            {
+                WheelEntry entry = _wheels[i];
+                if (entry == null || entry.Config == null || entry.View == null) continue;
+
+                entry.View.gameObject.SetActive(false);
+                _byWheel[entry.Config.CachedWheel] = entry.View;
+                _instances.Add(entry.View);
+            }
+        }
 
         private void OnEnable()
         {
@@ -32,20 +73,21 @@ namespace Game.Presentation.Views
                 Debug.LogWarning($"[WheelSwapper:{name}] Bus unavailable.");
                 return;
             }
+            if (_sessionProvider == null || _sessionProvider.Session == null)
+            {
+                Debug.LogWarning($"[WheelSwapper:{name}] Session unavailable.");
+                return;
+            }
 
             _subs = new SubscriptionScope(_busProvider.Bus);
             _subs.Subscribe<ZoneChangedEvent>(OnZoneChanged);
             _subs.Subscribe<SessionResetEvent>(OnSessionReset);
             _subs.Subscribe<RevivedEvent>(OnRevived);
-            _currentTier = WheelTier.Silver;
-            ApplyActiveTier(WheelTier.Silver, immediate: true);
+
+            _currentWheel = _sessionProvider.Session.CurrentWheel;
+            ApplyActiveWheel(_currentWheel, immediate: true);
         }
-        private void OnRevived(RevivedEvent e)
-        {
-            if (_currentTier == WheelTier.Silver) return;
-            _currentTier = WheelTier.Silver;
-            ApplyActiveTier(WheelTier.Silver, immediate: true);
-        }
+
         private void OnDisable()
         {
             _subs?.Dispose();
@@ -56,48 +98,51 @@ namespace Game.Presentation.Views
 
         private void OnZoneChanged(ZoneChangedEvent e)
         {
-            Debug.Log($"[WheelSwapper] OnZoneChanged: previousZone={e.PreviousZone}, newZone={e.NewZone}, newTier={e.NewTier}, _currentTier={_currentTier}");
-    
-            if (e.NewTier == _currentTier)
+            Wheel newWheel = e.NewWheel;
+            if (ReferenceEquals(newWheel, _currentWheel))
             {
-                Debug.Log($"[WheelSwapper] Same tier, skipping swap.");
                 _busProvider.Bus.Publish(new WheelSwapCompletedEvent());
                 return;
             }
-    
-            Debug.Log($"[WheelSwapper] Swapping {_currentTier} -> {e.NewTier}");
-            WheelTier from = _currentTier;
-            WheelTier to = e.NewTier;
-            _currentTier = to;
-            PlayHeartbeat(from, to);
+
+            Wheel from = _currentWheel;
+            _currentWheel = newWheel;
+            PlayHeartbeat(from, newWheel);
+        }
+
+        private void OnRevived(RevivedEvent e)
+        {
+            Wheel newWheel = _sessionProvider.Session.CurrentWheel;
+            if (ReferenceEquals(newWheel, _currentWheel)) return;
+            _currentWheel = newWheel;
+            ApplyActiveWheel(newWheel, immediate: true);
         }
 
         private void OnSessionReset(SessionResetEvent _)
         {
             _activeSequence?.Kill();
             _activeSequence = null;
-            _currentTier = WheelTier.Silver;
-            ApplyActiveTier(WheelTier.Silver, immediate: true);
+            _currentWheel = _sessionProvider.Session.CurrentWheel;
+            ApplyActiveWheel(_currentWheel, immediate: true);
         }
 
-        private void PlayHeartbeat(WheelTier from, WheelTier to)
+        private void PlayHeartbeat(Wheel from, Wheel to)
         {
-            GameObject fromWheel = GetWheelGO(from);
-            GameObject toWheel = GetWheelGO(to);
+            WheelView fromView = GetView(from);
+            WheelView toView = GetView(to);
 
-            if (fromWheel == null || toWheel == null)
+            if (fromView == null || toView == null)
             {
                 Debug.LogError(
-                    $"[WheelSwapper] Missing wheel reference for {from}→{to}. " +
-                    $"Skipping animation.");
-                ApplyActiveTier(to, immediate: true);
+                    $"[WheelSwapper] Missing wheel view for swap. Skipping animation.");
+                ApplyActiveWheel(to, immediate: true);
                 _busProvider.Bus.Publish(new WheelSwapCompletedEvent());
                 return;
             }
 
-            fromWheel.transform.localScale = Vector3.one;
-            toWheel.SetActive(false);
-            toWheel.transform.localScale = Vector3.zero;
+            fromView.transform.localScale = Vector3.one;
+            toView.gameObject.SetActive(false);
+            toView.transform.localScale = Vector3.zero;
 
             float halfDuration = _config.WheelSwapDuration * 0.5f;
 
@@ -105,17 +150,17 @@ namespace Game.Presentation.Views
             _activeSequence = DOTween.Sequence();
 
             _activeSequence.Append(
-                fromWheel.transform.DOScale(0f, halfDuration).SetEase(_shrinkEase));
+                fromView.transform.DOScale(0f, halfDuration).SetEase(_shrinkEase));
 
             _activeSequence.AppendCallback(() =>
             {
-                fromWheel.SetActive(false);
-                fromWheel.transform.localScale = Vector3.one;   
-                toWheel.SetActive(true);
+                fromView.gameObject.SetActive(false);
+                fromView.transform.localScale = Vector3.one;
+                toView.gameObject.SetActive(true);
             });
 
             _activeSequence.Append(
-                toWheel.transform.DOScale(1f, halfDuration).SetEase(_growEase));
+                toView.transform.DOScale(1f, halfDuration).SetEase(_growEase));
 
             _activeSequence.OnComplete(() =>
             {
@@ -123,28 +168,15 @@ namespace Game.Presentation.Views
             });
         }
 
-        private void ApplyActiveTier(WheelTier tier, bool immediate)
+        private void ApplyActiveWheel(Wheel wheel, bool immediate)
         {
-            _bronzeWheel?.SetActive(tier == WheelTier.Bronze);
-            _silverWheel?.SetActive(tier == WheelTier.Silver);
-            _goldWheel?.SetActive(tier == WheelTier.Gold);
-
-            if (immediate)
+            WheelView active = GetView(wheel);
+            for (int i = 0; i < _instances.Count; i++)
             {
-                if (_bronzeWheel != null) _bronzeWheel.transform.localScale = Vector3.one;
-                if (_silverWheel != null) _silverWheel.transform.localScale = Vector3.one;
-                if (_goldWheel != null) _goldWheel.transform.localScale = Vector3.one;
-            }
-        }
-
-        private GameObject GetWheelGO(WheelTier tier)
-        {
-            switch (tier)
-            {
-                case WheelTier.Bronze: return _bronzeWheel;
-                case WheelTier.Silver: return _silverWheel;
-                case WheelTier.Gold:   return _goldWheel;
-                default: return null;
+                WheelView v = _instances[i];
+                bool isActive = ReferenceEquals(v, active);
+                v.gameObject.SetActive(isActive);
+                if (immediate) v.transform.localScale = Vector3.one;
             }
         }
     }

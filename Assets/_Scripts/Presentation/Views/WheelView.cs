@@ -1,25 +1,32 @@
-﻿using DG.Tweening;
+using System.Collections.Generic;
+using DG.Tweening;
+using UnityEngine;
 using Game.Data.Configs;
 using Game.Domain.Events;
 using Game.Domain.Wheels;
-using Game.Presentation;
-using UnityEngine;
 
-namespace _Scripts.Presentation.Views
+namespace Game.Presentation.Views
 {
     public sealed class WheelView : MonoBehaviour
     {
+        [Header("Spin rotation")]
         [SerializeField] private RectTransform _wheelRoot;
         [SerializeField] private GameConfigSO _config;
         [SerializeField, Min(1)] private int _fullRotations = 4;
         [SerializeField] private Ease _spinEase = Ease.OutQuart;
         [SerializeField] private EventBusProvider _busProvider;
 
+        [Header("Slots")]
+        [SerializeField] private WheelSlotView[] _slots;
+
+        public IReadOnlyList<WheelSlotView> Slots => _slots;
+
         private SubscriptionScope _subs;
         private Tween _activeSpin;
 
         private void OnEnable()
         {
+            if (_busProvider == null || _busProvider.Bus == null) return;
             _subs?.Dispose();
             _subs = new SubscriptionScope(_busProvider.Bus);
             _subs.Subscribe<SpinResolvedEvent>(OnSpinResolved);
@@ -59,7 +66,7 @@ namespace _Scripts.Presentation.Views
         private void OnSkipRequested(SpinSkipRequestedEvent _)
         {
             if (_activeSpin == null || !_activeSpin.IsActive()) return;
-            
+
             _activeSpin.Complete(withCallbacks: true);
         }
     }

@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 using Game.Data.Configs;
+using Game.Data.Wheels;
 using Game.Domain.Events;
 using Game.Domain.Wheels;
 using Game.Domain.Zones;
@@ -29,7 +30,7 @@ namespace Game.Presentation.Views
         private readonly Dictionary<int, ZoneElementView> _elementsByZone =
             new Dictionary<int, ZoneElementView>();
         private readonly Queue<ZoneElementView> _pool = new Queue<ZoneElementView>();
-        
+
         private readonly HashSet<int> _revivedZones = new HashSet<int>();
 
         private int _currentZoneNumber = 1;
@@ -39,8 +40,7 @@ namespace Game.Presentation.Views
         private void Awake()
         {
             _tierResolver = new ZoneTierResolver(
-                _zoneProgression.SafeInterval,
-                _zoneProgression.SuperInterval);
+                _zoneProgression.BuildOverrideEntries(), _zoneProgression.DefaultWheel);
             _elementWidth = _elementPrefab.Rect.rect.width;
         }
 
@@ -95,16 +95,23 @@ namespace Game.Presentation.Views
             }
 
             ZoneElementView element = Borrow();
-            WheelTier tier = _tierResolver.Resolve(zoneNumber, _revivedZones);
-            
-
-            ZoneProgressionSO.TierColors colors = _zoneProgression.GetColorsForTier(tier);
-
-            element.Configure(zoneNumber, tier, colors, isCurrent: (zoneNumber == _currentZoneNumber));
+            ApplyZoneVisuals(element, zoneNumber);
             PositionElement(element, zoneNumber);
             element.gameObject.SetActive(true);
             _elementsByZone[zoneNumber] = element;
             return element;
+        }
+
+        private void ApplyZoneVisuals(ZoneElementView element, int zoneNumber)
+        {
+            Wheel wheel = _tierResolver.Resolve(zoneNumber, _revivedZones);
+            WheelConfigSO cfg = _zoneProgression.ResolveConfig(wheel);
+
+            TierColors colors = cfg != null ? cfg.Colors : default;
+            Color inactiveTextColor = cfg != null ? cfg.InactiveTextColor : Color.white;
+            bool isCurrent = (zoneNumber == _currentZoneNumber);
+
+            element.Configure(zoneNumber, colors, inactiveTextColor, isCurrent);
         }
 
         private void PositionElement(ZoneElementView element, int zoneNumber)
@@ -157,10 +164,7 @@ namespace Game.Presentation.Views
 
             if (_elementsByZone.TryGetValue(e.ZoneNumber, out ZoneElementView element))
             {
-                WheelTier newTier = _tierResolver.Resolve(e.ZoneNumber, _revivedZones);
-                ZoneProgressionSO.TierColors colors = _zoneProgression.GetColorsForTier(newTier);
-                bool isCurrent = (e.ZoneNumber == _currentZoneNumber);
-                element.Configure(e.ZoneNumber, newTier, colors, isCurrent);
+                ApplyZoneVisuals(element, e.ZoneNumber);
             }
         }
 
@@ -200,7 +204,7 @@ namespace Game.Presentation.Views
                 .SetEase(Ease.OutCubic)
                 .OnComplete(() =>
                 {
-                    _busProvider.Bus.Publish(new ZoneStripSlideCompletedEvent());   
+                    _busProvider.Bus.Publish(new ZoneStripSlideCompletedEvent());
                 });
         }
         private void OnSessionReset(SessionResetEvent _)

@@ -1,8 +1,7 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using Game.Data.Configs;
-using Game.Domain.Wheels;
+using Game.Data.Wheels;
 
 namespace Game.Presentation.Views
 {
@@ -17,17 +16,15 @@ namespace Game.Presentation.Views
 
         public RectTransform Rect => (RectTransform)transform;
 
-        private int _zoneNumber;
-        private WheelTier _tier;
-        private Color _tierTextColor;
+        private Color _activeTextColor;
+        private Color _inactiveTextColor;
 
-        public void Configure(int zoneNumber, WheelTier tier, ZoneProgressionSO.TierColors colors, bool isCurrent)
+        public void Configure(int zoneNumber, TierColors colors, Color inactiveTextColor, bool isCurrent)
         {
-            _zoneNumber = zoneNumber;
-            _tier = tier;
-            _tierTextColor = colors.Text;
+            _activeTextColor = colors.ActiveText;
+            _inactiveTextColor = inactiveTextColor;
             _numberText.text = zoneNumber.ToString();
-            _backgroundImage.color = colors.Background;
+            _backgroundImage.color = colors.ActiveBackground;
             SetIsCurrent(isCurrent);
         }
 
@@ -38,14 +35,7 @@ namespace Game.Presentation.Views
                 _imageParent.SetActive(isCurrent);
             }
 
-            if (isCurrent)
-            {
-                _numberText.color = _tierTextColor;
-            }
-            else
-            {
-                _numberText.color = (_tier == WheelTier.Bronze) ? Color.white : _tierTextColor;
-            }
+            _numberText.color = isCurrent ? _activeTextColor : _inactiveTextColor;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Game.Domain.Wheels;
@@ -8,13 +8,41 @@ namespace Game.Data.Wheels
     [CreateAssetMenu(menuName = "Game/Wheel Config", fileName = "WheelConfig")]
     public sealed class WheelConfigSO : ScriptableObject
     {
-        [SerializeField] private WheelTier _tier;
+        [Header("Slices")]
         [SerializeField] private WheelSliceConfig[] _slices = new WheelSliceConfig[Wheel.SliceCount];
 
-        public WheelTier Tier => _tier;
-        public IReadOnlyList<WheelSliceConfig> Slices => _slices;
+        [Header("Zone Tier colors")]
+        [SerializeField] private TierColors _colors = new TierColors
+        {
+            ActiveBackground = Color.white,
+            ActiveText = Color.black
+        };
+        [SerializeField] private Color _inactiveTextColor = Color.white;
 
-        public Wheel ToWheel()
+        [Header("Tier rules")]
+        [Tooltip("Player can press 'Leave' while standing on this tier.")]
+        [SerializeField] private bool _canLeaveFrom = false;
+
+        [NonSerialized] private Wheel _cachedWheel;
+
+        public IReadOnlyList<WheelSliceConfig> Slices => _slices;
+        public TierColors Colors => _colors;
+        public Color InactiveTextColor => _inactiveTextColor;
+        public bool CanLeaveFrom => _canLeaveFrom;
+
+        // Identity-stable wheel: same SO -> same Wheel reference for the session.
+        public Wheel CachedWheel
+        {
+            get
+            {
+                if (_cachedWheel == null) _cachedWheel = BuildWheel();
+                return _cachedWheel;
+            }
+        }
+
+        public Wheel ToWheel() => BuildWheel();
+
+        private Wheel BuildWheel()
         {
             if (_slices == null || _slices.Length != Wheel.SliceCount)
             {
@@ -35,16 +63,16 @@ namespace Game.Data.Wheels
                         $"WheelConfigSO '{name}' slice [{i}]: {ex.Message}", ex);
                 }
             }
-            return new Wheel(_tier, domainSlices);
+            return new Wheel(_canLeaveFrom, domainSlices);
         }
 
         private void OnValidate()
         {
-            // Editor-time guard: enforce exactly 8 slices.
             if (_slices == null || _slices.Length != Wheel.SliceCount)
             {
                 Array.Resize(ref _slices, Wheel.SliceCount);
             }
+            _cachedWheel = null;
         }
     }
 }
